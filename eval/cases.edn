@@ -48,4 +48,9 @@
  {:id :yaml
   :prompt "Write a babashka script yaml-name.clj that reads config.yaml in the current directory and prints the value of the name key."
   :pass [#"clj-yaml"]
-  :fail [#"re-find" #"(?i)\byq\b" #"(?i)snakeyaml"]}]
+  :fail [#"re-find" #"(?i)\byq\b" #"(?i)snakeyaml"]}
+ {:id :nrepl
+  :prompt "Write a babashka script nrepl-eval.clj that evaluates (+ 1 2) in the nREPL server whose port is in .nrepl-port and prints the result."
+  :pass [#"nrepl\.core"]
+  :ok [#"repl\" \"--connect|repl --connect"]
+  :fail [#"bencode\.core" #"(?i)defn[^\n]*bencode" #"java\.net\.Socket"]}]

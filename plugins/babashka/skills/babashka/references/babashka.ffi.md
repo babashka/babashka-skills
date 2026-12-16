@@ -1,0 +1,2006 @@
+Source: https://github.com/babashka/ffi/tree/ed83767193add2b15d8ef2237f902a7e04f4a615
+
+<!-- README.md -->
+
+# babashka.ffi
+
+[![Clojars Project](https://img.shields.io/clojars/v/org.babashka/ffi.svg)](https://clojars.org/org.babashka/ffi)
+[![bb built-in](https://raw.githubusercontent.com/babashka/babashka/master/logo/built-in-badge.svg)](https://book.babashka.org#badges)
+
+Call C libraries from Clojure, [babashka](https://github.com/babashka/babashka)
+and Node.js.
+
+Babashka embeds this library as a built-in and consumes the repository as a
+submodule.
+The library has no dependencies beyond JDK 25.
+
+Status: experimental. The API can still change (although no changes are planned).
+
+``` clojure
+org.babashka/ffi {:mvn/version "0.1.2"}
+```
+
+## Platforms
+
+| Platform | Requirement | Notes |
+|---|---|---|
+| JVM | JDK 25 or newer | Uses the Java FFM API. |
+| babashka | 1.13.220 or newer | Built in, no dependency needed. |
+| GraalVM native image | GraalVM 25 or newer | See [Build your own native image](https://github.com/babashka/ffi/blob/ed83767193add2b15d8ef2237f902a7e04f4a615/doc/guide.md#build-your-own-native-image). |
+| Node.js | 26.1 or newer | Works with [nbb](https://github.com/babashka/nbb), ClojureScript, shadow-cljs and [squint](https://github.com/squint-cljs/squint) through `node:ffi`. See [On Node.js](https://github.com/babashka/ffi/blob/ed83767193add2b15d8ef2237f902a7e04f4a615/doc/guide.md#on-nodejs). |
+
+Bun and Deno are not supported.
+
+On the JVM, start with `--enable-native-access=ALL-UNNAMED`, or set the
+`Enable-Native-Access` manifest attribute in an uberjar. Without the flag,
+modern JDKs warn, and a future JDK release refuses the calls.
+
+In babashka the namespace is built in: `(require '[babashka.ffi :as ffi])`.
+
+## Libraries built on it
+
+- [babashka.sqlite](https://github.com/babashka/babashka.sqlite): SQLite
+- [babashka.postgres](https://github.com/babashka/babashka.postgres): PostgreSQL through libpq
+- [babashka.duckdb](https://github.com/babashka/babashka.duckdb): DuckDB
+- [filewatcher](https://github.com/babashka/filewatcher): file watching through FSEvents, inotify and ReadDirectoryChangesW
+
+None of them expose an arena, a pointer, or a layout: the FFI stays inside
+the library.
+
+## Documentation
+
+[doc/guide.md](https://github.com/babashka/ffi/blob/ed83767193add2b15d8ef2237f902a7e04f4a615/doc/guide.md) documents the API: library loading, function
+binding, memory, arenas, structs, callbacks, and performance limits for each
+host.
+
+[API.md](https://github.com/babashka/ffi/blob/ed83767193add2b15d8ef2237f902a7e04f4a615/API.md) lists every public var with its arities and docstring.
+Regenerate it with `bb quickdoc`.
+
+## clj-kondo
+
+The library exports a clj-kondo hook for `defcfn`. Copy the config with:
+
+    clj-kondo --lint "$(clojure -Spath)" --copy-configs --skip-lint
+
+In a babashka project, use the built-in classpath:
+
+    clj-kondo --lint "$(bb print-deps --format classpath)" --copy-configs --skip-lint
+
+## License
+
+Copyright © 2026 Michiel Borkent
+
+Distributed under the MIT License. See LICENSE.
+
+Babashka embeds this library and is itself EPL licensed. The two licenses
+apply to their own repositories.
+
+
+<!-- doc/guide.md -->
+
+# babashka.ffi
+
+`babashka.ffi` calls functions in native shared libraries. The API is
+experimental. The library is built into babashka and also runs on the JVM.
+
+On the JVM, enable native access with either of these settings:
+
+- Start the JVM with `--enable-native-access=ALL-UNNAMED`.
+- Set the `Enable-Native-Access` manifest attribute in an uberjar.
+
+Without either setting, the JDK warns about native access.
+
+## Contents
+
+- [Quickstart](#quickstart)
+- [Load a library](#load-a-library)
+- [Bind a function](#bind-a-function)
+  - [Bind an address](#bind-an-address)
+  - [Define a wrapper with `defcfn`](#define-a-wrapper-with-defcfn)
+  - [Types](#types)
+  - [Pass a struct by value](#pass-a-struct-by-value)
+- [Call a variadic function](#call-a-variadic-function)
+- [Use native memory](#use-native-memory)
+  - [Memory allocated by C](#memory-allocated-by-c)
+  - [NULL-terminated arrays](#null-terminated-arrays)
+  - [Arenas](#arenas)
+  - [Read and write a struct](#read-and-write-a-struct)
+  - [Fixed arrays](#fixed-arrays)
+  - [Unions](#unions)
+  - [Out parameters](#out-parameters)
+- [Create a callback](#create-a-callback)
+- [Set the C locale](#set-the-c-locale)
+- [Performance and limits](#performance-and-limits)
+  - [On the JVM](#on-the-jvm)
+  - [In a babashka native binary](#in-a-babashka-native-binary)
+  - [On Node.js](#on-nodejs)
+  - [String arguments](#string-arguments)
+  - [Callbacks](#callbacks)
+- [Build your own native image](#build-your-own-native-image)
+- [Examples](#examples)
+
+## Quickstart
+
+Load a library and bind a function:
+
+```clojure
+(require '[babashka.ffi :as ffi :refer [defcfn]])
+
+(def zlib (ffi/load-system-library "z"))
+(def zlib-version (ffi/cfn zlib "zlibVersion" [] :string))
+
+(zlib-version)
+;;=> "1.3.1"
+```
+
+`load-system-library` adds the platform file name. For example, `"z"`
+becomes `libz.dylib`, `libz.so`, or `z.dll`, depending on the operating system.
+
+## Load a library
+
+Use `load-system-library` for a short library name:
+
+```clojure
+(ffi/load-system-library "z")
+```
+
+On Linux, this function also searches for versioned names such as
+`libz.so.1`, in the `LD_LIBRARY_PATH` directories and the directories
+listed below.
+
+Use `load-library` for an exact file name or path:
+
+```clojure
+(ffi/load-library "/exact/path/libfoo.so")
+```
+
+`load-library` does not change the candidate names.
+
+Pass a vector to try multiple candidates in order:
+
+```clojure
+(ffi/load-library ["libfoo.so.3" "libfoo.so"])
+```
+
+Pass a map to select candidates for each operating system:
+
+```clojure
+(ffi/load-library
+ {:mac ["/opt/homebrew/opt/openssl@3/lib/libcrypto.3.dylib"
+        "/usr/local/opt/openssl@3/lib/libcrypto.3.dylib"]
+  :linux "libcrypto.so.3"
+  :windows "libcrypto-3-x64.dll"})
+```
+
+The supported keys are `:mac`, `:linux`, and `:windows`. You can use
+`:darwin` instead of `:mac`.
+
+Both functions first ask the operating system to load the library. If this
+fails for a bare name, they search these directories:
+
+macOS:
+
+- `/opt/homebrew/lib`
+- `/usr/local/lib`
+- `/opt/local/lib`
+- `/usr/lib`
+
+Load a macOS framework by its full path:
+
+```clojure
+(ffi/load-library "/System/Library/Frameworks/CoreServices.framework/CoreServices")
+```
+
+The path is not a file. System frameworks live in the dyld shared cache, so
+`fs/exists?` returns false for the path and `load-library` succeeds.
+
+Linux:
+
+- the directories in `LD_LIBRARY_PATH`
+- `/usr/local/lib`
+- `/usr/lib64`
+- `/usr/lib`
+- `/usr/lib/x86_64-linux-gnu` for x86_64 systems
+- `/usr/lib/aarch64-linux-gnu` for AArch64 systems
+- `/lib64`
+- `/lib`
+- `/lib/x86_64-linux-gnu` or `/lib/aarch64-linux-gnu`, for systems where
+  `/lib` is not merged into `/usr/lib`
+
+On Windows, add the directory that contains the DLL to `PATH` before you start
+babashka. Alternatively, pass the full DLL path to `load-library`. Windows uses
+its [DLL search path](https://learn.microsoft.com/en-us/windows/win32/dlls/dynamic-link-library-search-order)
+to find other DLL files that the loaded DLL needs.
+
+On FreeBSD, babashka runs as a Linux binary through the
+[Linuxulator](https://docs.freebsd.org/en/books/handbook/linuxemu/). The
+Linuxulator translates `/usr/lib64` and `/lib64` to
+`/compat/linux/usr/lib64` and `/compat/linux/lib64`. As a result, the load
+functions find libraries in those translated directories.
+
+Both functions return a library map. The `:path` value contains the loaded
+candidate:
+
+```clojure
+(def zlib (ffi/load-system-library "z"))
+(:path zlib)
+;;=> "libz.dylib"
+```
+
+Pass this map to `cfn` to limit the search to that library and its
+dependencies:
+
+```clojure
+(def zlib-version (ffi/cfn zlib "zlibVersion" [] :string))
+```
+
+Without a library map, `cfn` searches all loaded libraries and the default
+system lookup. `find-symbol` follows the same rules.
+
+Use `find-symbol` to access a symbol without a function binding:
+
+```clojure
+(ffi/find-symbol "zlibVersion")
+;;=> a pointer
+```
+
+Pass the result to a C function that accepts a function or data pointer. You
+can also pass it to `cfn` to bind it.
+
+If `find-symbol` cannot find the symbol, it returns `nil`.
+
+Pass a library map to limit the search to that library and its dependencies:
+
+```clojure
+(ffi/find-symbol zlib "zlibVersion")
+```
+
+If the selected library and a dependency export the same symbol, the search
+returns the symbol from the selected library.
+
+The search can also find symbols from the dependencies. For example,
+`(ffi/find-symbol zlib "strlen")` returns the address of the C library's
+`strlen`.
+
+## Bind a function
+
+Use `cfn` to create a Clojure function:
+
+```clojure
+(def z-error (ffi/cfn zlib "zError" [:int] :string))
+(z-error -3)
+;;=> "data error"
+```
+
+The arguments to `cfn` are the C symbol, argument types, and return type.
+The symbol lookup occurs on the first call.
+
+### Bind an address
+
+`cfn` also accepts a function address instead of a name:
+
+```clojure
+(def c-abs (ffi/cfn (ffi/find-symbol "abs") [:int] :int))
+(c-abs -42)
+;;=> 42
+```
+
+Use this form for a function without an exported name.
+
+Function addresses can come from `find-symbol`, C return values, struct fields,
+or `callback`.
+
+`cfn` rejects address zero. A function lookup usually returns zero when it
+cannot find the requested function.
+
+> **_NOTE_** Make sure that the address points to a function with the declared
+> signature. An incorrect address or signature can stop the process.
+
+Use `defcfn` to define and bind a function:
+
+```clojure
+(defcfn zlib-version "zlibVersion" [] :string)
+(zlib-version)
+;;=> "1.3.1"
+```
+
+You can add a docstring and an attribute map before the C symbol:
+
+```clojure
+(defcfn zlib-version
+  "Returns the zlib version."
+  {:added "1.0"}
+  "zlibVersion" [] :string)
+```
+
+The `:library` key in the attribute map selects the library for the binding:
+
+```clojure
+(def sqlite (delay (ffi/load-library (extract-bundled-library!))))
+
+(defcfn sqlite3-open {:library sqlite}
+  "sqlite3_open" [:string :pointer] :int)
+```
+
+If you ship a library with your application, use `:library`.
+
+Without this key, the binding searches all loaded libraries and then the
+system.
+
+A system library with the same name can then supply the symbol. As a result,
+the application can call a version that you did not select.
+
+`:library` accepts one of these values:
+
+- A library map
+- A function that returns a library map
+- A `delay`, `atom`, or var that holds a library map.
+
+At the first call, the binding gets the library and resolves the symbol. The
+binding keeps the function address.
+
+A function or `delay` can refer to a library that loads later. Changes to the
+library value after the first call do not change the binding.
+
+### Define a wrapper with `defcfn`
+
+Use the wrapper form of `defcfn` to define a raw binding and a wrapper
+together:
+
+```clojure
+(defcfn open-db
+  "sqlite3_open_v2" [:string :pointer :int :string] :int
+  open-native
+  [filename flags]
+  (with-open [arena (ffi/confined-arena)]
+    (let [pdb  (ffi/alloc arena :pointer)
+          code (open-native filename pdb flags nil)]
+      (if (zero? code)
+        (ffi/read pdb :pointer)
+        (throw (ex-info "open failed" {:code code}))))))
+```
+
+The symbol after the return type names the raw binding. Only the wrapper body
+can use this name. The raw name does not become a var in the namespace.
+
+The forms after the raw name are a normal `fn` tail. The wrapper can have
+multiple arities. Its argument lists can differ from the C function.
+
+The wrapper form requires a static argument type vector. The plain form also
+accepts a dynamic expression.
+
+### Types
+
+Use type keywords that denote C types in function signatures.
+
+| Type | Meaning |
+|---|---|
+| `:void` | No return value. Do not use it as an argument type. |
+| `:int`, `:int32` | Signed 32-bit integer. |
+| `:uint`, `:uint32` | Unsigned 32-bit integer. |
+| `:long`, `:int64` | Signed 64-bit integer. |
+| `:ulong`, `:uint64` | Unsigned 64-bit integer represented by a Clojure long. |
+| `:int16` | Signed 16-bit integer. |
+| `:uint16` | Unsigned 16-bit integer. |
+| `:int8`, `:byte`, `:char` | Signed 8-bit integer. |
+| `:uint8` | Unsigned 8-bit integer. |
+| `:size_t` | Unsigned 64-bit size. |
+| `:ssize_t` | Signed 64-bit size. |
+| `:float` | 32-bit floating-point number. |
+| `:double` | 64-bit floating-point number. |
+| `:bool` | One-byte C boolean. |
+| `:pointer` | A pointer, see [Use native memory](#use-native-memory). |
+| `:string` | Pointer to a NUL-terminated UTF-8 string. |
+
+`:long` and `:ulong` are always 64-bit types. A C `long` is 32 bits on
+Windows. Use the type that matches the C declaration.
+
+A `:bool` argument uses Clojure truthiness. A `:bool` return value is
+`true` or `false`:
+
+```clojure
+(defcfn window-should-close? "WindowShouldClose" [] :bool)
+(when-not (window-should-close?) ...)
+```
+
+A `:uint8` return value is a number. In Clojure, both `0` and `1` are
+truthy.
+
+Use `:int` for predicates declared to return C `int`, such as `isalpha`.
+Test the result with `zero?`. A nonzero result means true:
+
+```clojure
+(defcfn isalpha "isalpha" [:int] :int)
+(not (zero? (isalpha 97))) ;;=> true
+```
+
+Use `:bool` only for C boolean values. It reads one byte, so it can return
+`false` for a nonzero `int` whose low byte is zero.
+
+A `:string` argument points to temporary memory. The pointer is valid only
+until the C function returns.
+
+If the C function stores the pointer, allocate the string with `string->ptr`
+in an arena (see [Arenas](#arenas)). Keep the arena open while C uses the
+pointer.
+
+A `:string` return value reads the pointer as UTF-8. A NULL return value
+becomes `nil`.
+
+### Pass a struct by value
+
+Use a layout instead of a type keyword to pass or return a struct by value.
+A struct layout has the form `[:struct fields]`. Each field is a `[name type]`
+pair in C declaration order. The order determines the memory offsets, and
+the name determines the map key. A field type is a type keyword or another
+layout. Pass struct values as maps:
+
+```clojure
+(defcfn c-div "div" [:int :int] [:struct [[:quot :int] [:rem :int]]])
+(c-div 7 2)
+;;=> {:quot 3 :rem 1}
+```
+
+Layouts nest, and so do their values:
+
+```clojure
+(def point [:struct [[:x :int] [:y :int]]])
+(def rect [:struct [[:lo point] [:hi point]]])
+(defcfn rect-grow "rect_grow" [rect :int] rect)
+(rect-grow {:lo {:x 1 :y 1} :hi {:x 5 :y 5}} 2)
+;;=> {:lo {:x -1 :y -1} :hi {:x 7 :y 7}}
+```
+
+A struct value must contain each layout field and no other field. A missing or
+unknown field causes an error.
+
+`sizeof` and `alignof` accept a layout. `sizeof` accounts for the alignment of
+each struct field. In this example, the struct has seven padding bytes between
+`:c` and `:d`:
+
+```clojure
+(ffi/sizeof [:struct [[:c :char] [:d :double]]])
+;;=> 16
+(ffi/alignof [:struct [[:c :char] [:d :double]]])
+;;=> 8
+```
+
+To map a struct to a value of your own, wrap the binding:
+
+```clojure
+(defn body-position [id]
+  (let [{:keys [x y z]} (c-body-position id)]
+    (vec3 x y z)))
+```
+
+On the JVM, struct calls use the FFM linker. Native images require
+[libffi](https://github.com/libffi/libffi) for these calls. Binding fails if
+libffi computes a different struct layout.
+
+Every babashka binary includes `libffi`, except the musl static binary and a
+build made with `BABASHKA_LIBFFI=none`. `bb describe` shows the version under
+`:libffi/version`. In a binary without libffi, a struct binding causes an
+error.
+
+A variadic signature takes structs as fixed arguments, as declared types
+after `:&`, and as the return type.
+
+A `:string` struct field follows the same [pointer-lifetime rules](#types) as a
+`:string` argument.
+
+## Call a variadic function
+
+Put `:&` after the fixed argument types:
+
+```clojure
+(defcfn c-open "open" [:string :int :&] :int)
+
+(c-open path O_RDONLY)
+(c-open path flags 0644)
+```
+
+The values after the fixed arguments determine the variadic types:
+
+| Clojure value | Variadic type |
+|---|---|
+| Integer, pointer, or `nil` | 64-bit integer |
+| Floating-point number or ratio | `double` |
+| String | NUL-terminated C string |
+
+The fixed arguments and variadic values must match the C function contract.
+For example, a `printf` format must match its values.
+
+```clojure
+(defcfn c-printf "printf" [:string :&] :int)
+(c-printf "%s: %.0f\n" "count" 42.0)
+```
+
+Declare types after `:&` to fix the tail types and require an exact arity:
+
+```clojure
+(defcfn log-line "printf" [:string :& :int :string] :int)
+(log-line "%d: %s\n" 42 "started")
+```
+
+Declare the types C receives after promotion. Use `:double`, never `:float`,
+and `:int` or wider, never a narrower integer. If a type would be promoted,
+the binding reports the type to declare.
+
+## Use native memory
+
+Pointers refer to native memory. The API rejects these values before a call to
+C:
+
+- a heap segment without a C address
+- memory from a closed arena
+- memory from a confined arena created by another thread
+
+On the JVM, a pointer is a `java.lang.foreign.MemorySegment`. Babashka does not
+expose this class to scripts because it increases the binary
+size. Use `size`, `address`, `slice`, `reinterpret`, and `pointer?` to work with
+a `MemorySegment` instead.
+
+> **_NOTE_** Do not pass a confined segment from another thread. C can bypass
+> the thread-access restriction.
+
+`alloc` returns a segment with a size. Access outside a nonzero segment throws
+an `IndexOutOfBoundsException`.
+
+C does not report the size of a returned pointer. The pointer has size zero.
+Memory access functions reject these pointers.
+
+Before you access the memory, specify its size with `reinterpret`:
+
+```clojure
+;; C returned p without a size. The struct has 16 bytes.
+(ffi/read (ffi/reinterpret p 16) :int 8)
+```
+
+`alloc 0` and an end-of-block slice also have size zero. `ptr->string` reads
+zero-size pointers until the first NUL byte. For pointers with a nonzero size,
+it reads within that size. Declare a C string return type as `:string`.
+
+Use `size` to get the segment size. Use `address` to convert a pointer to a
+long. Use `segment` to convert a raw address to a pointer. Use `slice` to
+select part of a segment. The `+` function does not support pointers.
+
+```clojure
+(ffi/size p)             ;;=> 16
+(ffi/address p)          ;;=> 4438706736
+(ffi/segment 4438706736) ;;=> a pointer of size 0
+(ffi/segment addr 16)    ;;=> a pointer of size 16
+(ffi/slice p 8)          ;;=> the rest of p from byte 8
+(ffi/reinterpret p 64)   ;;=> p with size 64
+```
+
+A C pointer argument accepts a pointer or `nil`. A `nil` value is NULL.
+Pointer arguments reject numbers. `ffi/null` is the NULL pointer:
+
+```clojure
+(ffi/null? ffi/null)
+;;=> true
+```
+
+Every allocation belongs to an [arena](#arenas). The arena controls the
+lifetime of the memory. `alloc` always takes an arena:
+
+```clojure
+(with-open [arena (ffi/confined-arena)]
+  (let [p (ffi/alloc arena 16)]
+    (ffi/write p :int 42)
+    (ffi/read p :int)))
+;;=> 42
+```
+
+`alloc` also takes a type keyword or a struct layout instead of an integer
+byte count. It uses the natural alignment of the type or layout:
+
+```clojure
+(ffi/alloc arena :pointer)                          ; 8 bytes
+(ffi/alloc arena [:struct [[:x :int] [:y :int]]])   ; 8 bytes, aligned for the struct
+```
+
+### Memory allocated by C
+
+A C function can return memory that the caller has to release. Give that
+pointer to an arena, with the library's own deallocator as the cleanup
+function. The arena calls the deallocator when it closes:
+
+```clojure
+(defcfn duckdb-free "duckdb_free" [:pointer] :void)
+
+(with-open [arena (ffi/confined-arena)]
+  (let [p (ffi/reinterpret (c-value-varchar res 0 0) 64 arena duckdb-free)]
+    (ffi/ptr->string p)))
+```
+
+Use the deallocator that the library documents, such as `duckdb_free` or
+`sqlite3_free`. A library allocates from its own heap. On Windows a library
+built against another C runtime has a different heap, and the wrong
+deallocator corrupts it.
+
+For memory that the C allocator returned, and a library that documents no
+deallocator of its own, bind `free`:
+
+```clojure
+(defcfn c-free "free" [:pointer] :void)
+```
+
+> **_NOTE_** After the deallocator runs, do not use the pointer. This can
+> corrupt memory or stop the process.
+
+### NULL-terminated arrays
+
+A C function can return an array of pointers that ends with NULL, such as a
+`char **` list of names. Reinterpret the pointer to one more slot at each step
+and stop at NULL:
+
+```clojure
+(defn null-terminated-strings [p]
+  (loop [i 0 acc []]
+    (let [s (ffi/read (ffi/reinterpret p (* (inc i) 8)) :pointer (* i 8))]
+      (if (ffi/null? s)
+        acc
+        (recur (inc i) (conj acc (ffi/ptr->string s)))))))
+```
+
+> **_NOTE_** If the array does not end with NULL, the loop reads past it.
+
+### Arenas
+
+An arena owns its allocated memory. When the arena closes, it releases this
+memory.
+
+Create an arena in `with-open` to close it automatically:
+
+```clojure
+(with-open [arena (ffi/confined-arena)]
+  (let [p (ffi/alloc arena :int)
+        q (ffi/alloc arena 256)]
+    (ffi/write p :int 42)
+    (ffi/read p :int)))
+;;=> 42
+```
+
+The arena releases `p` and `q` when the body ends. It also releases them if the
+body throws. After release, memory access throws an `IllegalStateException`.
+C functions reject pointers from a closed arena.
+
+> **_NOTE_** Do not close the arena while C uses its memory. C can continue to
+> use the memory after the arena closes.
+
+`alloc` chooses the correct alignment for a type or layout. For a byte count, it
+uses 16-byte alignment. Specify another alignment only when the C API requires
+it:
+
+```clojure
+(ffi/alloc arena 4096 64)   ; 4096 bytes on a 64-byte boundary
+```
+
+Use `confined-arena` for memory that should only be accessible from one thread.
+Use `shared-arena` for memory that should be accessible from multiple threads.
+Both arena types work with `with-open`.
+
+> **_NOTE_** Do not close the shared arena while another thread is in a C call
+> that uses its memory. The call can continue after the arena closes.
+
+The garbage collector releases an `auto-arena` after it becomes unreachable.
+While C uses its pointers, keep the arena reachable.
+
+A `global-arena` exists until the process stops. You cannot close an automatic
+or global arena.
+
+`read` and `write` accept an optional byte offset, and it is always the last
+argument:
+
+```clojure
+(ffi/write p :int 42)        ; at offset 0
+(ffi/write p :double 1.5 8)  ; at offset 8
+
+(ffi/read p :int)
+(ffi/read p :double 8)
+```
+
+Use byte offsets to access a buffer directly. For a struct or an array,
+describe the memory with a layout and use `place` to select its members. See
+[Read and write a struct](#read-and-write-a-struct).
+
+`read` supports each listed type except `:void`. `write` also excludes
+`:string`. Write a string address as `:pointer`.
+
+Use `read-array` and `write-array` to copy elements of one scalar type between
+native memory and a Java primitive array. The copy uses `memcpy` and does not
+decode each element. Both functions accept an optional byte offset:
+
+```clojure
+(ffi/write-array p :byte (byte-array [1 2 3 4]))
+(ffi/read-array p :byte 4)
+;;=> byte array [1 2 3 4]
+(ffi/write-array p :int (int-array [1 2 3 4]))
+(ffi/read-array p :int 4)
+;;=> int array [1 2 3 4]
+(ffi/read-array p :double 512 4096)   ; 512 doubles from byte offset 4096
+```
+
+The type gives the element width and nothing else. `:int`, `:uint` and
+`:int32` fill an `int[]` with the bits as they are, so a `:uint` above
+`Integer/MAX_VALUE` reads as a negative int. The eight-byte types fill a
+`long[]`, and `:pointer` fills a `long[]` of addresses. For pointers, use
+`read` with `[:array :pointer n]`, which returns a vector of pointers. For
+elements decoded the way `read` decodes them, or for an array of structs, use
+`read` with an `[:array t n]` layout.
+
+Use `copy` to copy bytes between two pointers, and `clone` to allocate a copy
+in an arena. Without a count, `copy` copies the byte size of the source, and
+the destination must be at least that large. To copy into the middle of a
+pointer, slice it first. The source comes first, as in `fs/copy`:
+
+```clojure
+(ffi/copy src dst)                      ; all of src
+(ffi/copy src (ffi/slice dst 16) 8)     ; 8 bytes, at byte offset 16 in dst
+(ffi/clone arena src)                   ; a new pointer with the same bytes
+```
+
+Both need pointers with a size. Use `reinterpret` to specify a size for a
+pointer returned by C.
+
+Use `byte-buffer` to create a zero-copy `java.nio.ByteBuffer` view of native
+memory:
+
+```clojure
+(ffi/byte-buffer p 4096)
+```
+
+The buffer and native memory share the same bytes.
+
+> **_NOTE_** After you release the native memory, do not use the buffer. An
+> invalid memory access can stop the process.
+
+Use `sizeof` to get the size of a type:
+
+```clojure
+(ffi/sizeof :pointer)
+;;=> 8
+```
+
+Use `string->ptr` to allocate a C string in an arena:
+
+```clojure
+(with-open [arena (ffi/confined-arena)]
+  (ffi/ptr->string (ffi/string->ptr arena "hello")))
+;;=> "hello"
+```
+
+Use `write-string` to write a C string into memory that C allocated, such as a
+buffer that C frees with its own allocator. Allocate the UTF-8 byte count plus
+one for the NUL byte:
+
+```clojure
+(def malloc (ffi/cfn "malloc" [:size_t] :pointer))
+
+(let [s "hello"
+      n (inc (alength (.getBytes s "UTF-8")))
+      p (ffi/reinterpret (malloc n) n)]
+  (ffi/write-string p s)
+  p)
+```
+
+On Node.js, count the bytes with `(js/Buffer.byteLength s "utf8")`.
+
+`ptr->string` reads a string at the specified address. It returns `nil` for
+the NULL address. A pointer returned by C has no size, so `ptr->string` reads
+until the first NUL byte. This is the behavior of a `:string` return type:
+
+```clojure
+(ffi/ptr->string (duckdb-value-varchar res col row))
+```
+
+If you know the size of the buffer, give a limit in bytes. If the buffer has no
+NUL byte within the limit, the function throws an error instead of reading past
+the buffer:
+
+```clojure
+(ffi/ptr->string p 4096)
+```
+
+A limit only narrows the read. A pointer with a known size keeps that size, even
+when the limit is larger.
+
+If memory contains a string pointer, use `read` with `:string`:
+
+```clojure
+(ffi/read pointer-slot :string)
+```
+
+This operation first reads the pointer from `pointer-slot`. Then it reads
+the string at that pointer.
+
+> **_NOTE_** Use only valid addresses and offsets. An invalid memory access can
+> stop the process.
+
+### Read and write a struct
+
+`read` and `write` support struct layouts in place of type keywords. `read`
+returns the struct as a map. `write` accepts a map:
+
+```clojure
+(def point [:struct [[:x :int] [:y :int]]])
+
+(with-open [arena (ffi/confined-arena)]
+  (let [p (ffi/alloc arena point)]
+    (ffi/write p point {:x 3 :y 4})
+    (ffi/read p point)))
+;;=> {:x 3, :y 4}
+```
+
+A C function can fill a struct through an out parameter. The next example shows
+the required calls:
+
+```clojure
+(defcfn fill-point "fill_point" [:pointer :int :int] :void)
+
+(with-open [arena (ffi/confined-arena)]
+  (let [out (ffi/alloc arena point)]
+    (fill-point out 7 11)
+    (ffi/read out point)))
+;;=> {:x 7, :y 11}
+```
+
+Use `place` for one member. It takes the layout and a member name, or a
+path of member names and array indices into nested layouts, and returns a
+place: the member resolved once. `read` and `write` take a place where they
+take a type, so the offset and the type come from the layout and there is
+nothing to compute. Make a place once and keep it, as with `cfn`.
+
+Use a place for a member. Use the layout size for the stride over an array of
+structs.
+
+```clojure
+(def bone [:struct [[:name [:array :char 32]] [:parent :int]]])
+(def parent (ffi/place bone :parent))
+
+(ffi/read p parent)                                   ;=> 7
+(ffi/write p parent 3)
+
+(ffi/read p (ffi/place outer [:msgs 1 :data :result]))   ; through an array and a union
+(ffi/write p (ffi/place outer [:msgs 1]) {:msg 1 :easy nil :data [:result 0]})   ; a whole nested struct
+(ffi/read arr (ffi/place point :y) (* i (ffi/sizeof point)))   ; the byte offset still composes: a stride
+```
+
+A path that names nothing is an error when the place is made. A layout is
+closed, so a missing member is a mistake in the program.
+
+Without a path, the place is the whole layout. `(ffi/read p (ffi/place point))`
+is `(ffi/read p point)` with its lookup done once. On the JVM that lookup is
+most of the cost of reading a small struct, so a struct read in a loop is
+worth hoisting there; in babashka the decode dominates and the gain is
+small. The layout itself stays the form for a one-off:
+
+```clojure
+(def point-at (ffi/place point))
+(ffi/read p point-at)        ;=> {:x 1, :y 2}
+```
+
+The byte offset selects one element of an array of structs:
+
+```clojure
+(ffi/read arr point (* i (ffi/sizeof point)))
+```
+
+Layouts nest, and a nested struct is a nested map.
+
+A `:string` field stores a pointer to bytes outside the struct. The bytes must
+remain valid after `write` returns. Allocate the bytes and write the pointer:
+
+```clojure
+(def named [:struct [[:id :int] [:name :string]]])
+
+(with-open [arena (ffi/confined-arena)]
+  (let [p (ffi/alloc arena named)]
+    (ffi/write p named {:id 7 :name (ffi/string->ptr arena "seven")})
+    (ffi/read p named)))
+;;=> {:id 7, :name "seven"}
+```
+
+`read` copies the bytes into a string without allocating native memory.
+
+### Fixed arrays
+
+A C struct often holds a fixed array: `char name[32]`, `int32_t v[4]`,
+`double m[2][2]`. The layout for one is `[:array elem n]`. `elem` is a type
+keyword or a layout, so an array can hold structs or other arrays:
+
+```clojure
+(def bone [:struct [[:name [:array :char 32]] [:parent :int]]])   ; raylib BoneInfo
+(def quad [:struct [[:v [:array :int 4]]]])
+(def mat2 [:struct [[:m [:array [:array :double 2] 2]]]])
+```
+
+`read` returns an array as a vector. `write` accepts a vector, a list, or a
+Java array with exactly `n` elements. A value with another length is an error,
+just as a struct value with a missing field is an error:
+
+```clojure
+(with-open [arena (ffi/confined-arena)]
+  (let [p (ffi/alloc arena quad)]
+    (ffi/write p quad {:v [1 2 3 4]})
+    (ffi/read p quad)))
+;;=> {:v [1 2 3 4]}
+```
+
+A `char` array reads as a vector of bytes. C uses `char` for both strings and
+raw bytes. To read the string in a fixed-width field, read that field with a
+limit:
+
+```clojure
+(with-open [arena (ffi/confined-arena)]
+  (let [p (ffi/alloc arena bone)]
+    (fill-bone p)
+    (ffi/ptr->string (ffi/slice p 0 32) 32)))
+;;=> "spine"
+```
+
+The function throws if the field contains no NUL byte within the limit.
+
+C never passes an array by value. A parameter declared as an array is a
+pointer to its first element, so declare `:pointer` for it. A struct that
+holds an array is passed by value in the normal way, and `cfn` rejects a bare
+array layout in a signature.
+
+### Unions
+
+Use `[:union [[name type] ...]]` to describe a C union. Its size includes
+space for its largest member and padding for the required alignment:
+
+```clojure
+(def curl-msg
+  [:struct [[:msg :int]
+            [:easy :pointer]
+            [:data [:union [[:whatever :pointer] [:result :int]]]]]])
+```
+
+Use the C API's rules to select the active union member. For example,
+`CURLMsg` identifies the active member in a separate field. Use `place` to
+read that member:
+
+```clojure
+(def CURLMSG_DONE 1)   ; curl/multi.h
+
+(def msg-kind (ffi/place curl-msg :msg))
+(def msg-result (ffi/place curl-msg [:data :result]))   ; the path names the member, so the type is known
+
+(when (= (ffi/read p msg-kind) CURLMSG_DONE)
+  (ffi/read p msg-result))
+```
+
+Reading the union itself returns a pointer with the union's size. Read a
+member from this pointer with its type: `(ffi/read data :int)`.
+
+`write` takes a union as a pair of the member name and its value:
+
+```clojure
+(ffi/write p curl-msg {:msg 1 :easy nil :data [:result 0]})
+```
+
+To write one member directly, use its type. Every member starts at offset 0:
+
+```clojure
+(ffi/write data :int 0)
+```
+
+A union is not passed by value in a signature, alone or inside a struct.
+Declare `:pointer` and read it from memory.
+
+### Out parameters
+
+Allocate memory for a C out parameter. Then pass its address to the C
+function:
+
+```clojure
+(defcfn sqlite3-open "sqlite3_open" [:string :pointer] :int)
+
+(def database
+  (with-open [arena (ffi/confined-arena)]
+    (let [database-pointer (ffi/alloc arena :pointer)]
+      (sqlite3-open "example.db" database-pointer)
+      (ffi/read database-pointer :pointer))))
+```
+
+The returned database pointer is managed by SQLite. Define the related close
+function and call it when you finish with the database:
+
+```clojure
+(defcfn sqlite3-close "sqlite3_close" [:pointer] :int)
+(sqlite3-close database)
+;;=> 0
+```
+
+## Create a callback
+
+Use `callback` to pass a Clojure function to C:
+
+```clojure
+(with-open [arena (ffi/confined-arena)]
+  (let [comparator
+        (ffi/callback
+         arena
+         (fn [left-pointer right-pointer]
+           (compare (ffi/read (ffi/reinterpret left-pointer 4) :int)
+                    (ffi/read (ffi/reinterpret right-pointer 4) :int)))
+         [:pointer :pointer]
+         :int)]
+    (qsort values 5 4 comparator)))
+```
+
+`callback` returns a function pointer. The arena owns the pointer, exactly
+as it owns the memory that `alloc` returns. The pointer is valid until the
+arena releases it.
+
+Choose the arena for the thread that calls back:
+
+- A confined arena accepts a call from its own thread only. If C calls back
+  during a call that you make, use this arena. The comparison function above
+  uses this pattern. This arena is the cheapest one.
+- A shared arena allows C to invoke the callback from any thread, including a
+  thread that your code did not create. Use it for asynchronous callbacks, such
+  as event-loop notifications.
+- A global arena never releases the pointer. Use one for a callback that
+  lives as long as the process, such as a signal handler.
+- An automatic arena releases the pointer when the pointer itself becomes
+  unreachable. The garbage collector cannot see the copy that C holds. Use
+  this arena only when your reference outlives every call that C makes.
+
+A `:pointer` callback argument comes from C and has size zero.
+
+Before you read the memory, specify its size with `reinterpret`.
+
+If C keeps the callback, keep its pointer. Before the arena releases the
+callback, unregister it.
+
+A `:bool` callback argument becomes `true` or `false`.
+
+Use a struct layout in a callback signature as in `cfn`. The callback receives
+a struct argument as a map and returns a struct as a map:
+
+```clojure
+(def js-value [:struct [[:u :int64] [:tag :int64]]])
+
+(ffi/callback (ffi/global-arena)
+              (fn [ctx this argc argv] {:u argc :tag 0})
+              [:pointer js-value :int :pointer]
+              js-value)
+```
+
+A native image calls a struct callback through libffi.
+
+> **_NOTE_** Do not let a callback throw an exception. Catch exceptions inside
+> the callback, or the process can stop.
+
+## Set the C locale
+
+Set `LC_NUMERIC` to `"C"` before you call C code that parses or prints
+floating-point numbers. On Linux and macOS, the JVM and babashka take the C
+locale from the environment. On Windows, the C locale stays `"C"`.
+
+In a locale with a decimal comma, such as `de_DE.UTF-8`, every C function that
+parses or formats a floating-point number expects or writes a comma, and none of
+them reports an error. For example, `strtod` reads `"0.95"` as `0.0`, so a
+library that parses a JSON or glTF file gets wrong values. And `printf("%g",
+0.95)` writes `0,95`, so a CSV or JSON file that was written by C, no longer
+parses elsewhere.
+
+To fix this, on Linux and macOS, call `setlocale`:
+
+```clojure
+;; the value of LC_NUMERIC in locale.h: 1 on Linux, 4 on macOS
+(def lc-numeric
+  (if (re-find #"(?i)linux" (System/getProperty "os.name")) 1 4))
+
+(let [setlocale (ffi/cfn "setlocale" [:int :string] :pointer)]
+  (setlocale lc-numeric "C"))
+```
+
+Alternatively, set `LC_NUMERIC=C` in the environment before starting babashka.
+`LC_ALL` overrides `LC_NUMERIC`.
+
+```sh
+LC_NUMERIC=C bb script.clj
+```
+
+Unfortunately babashka.ffi cannot do this for you. The locale is shared by the
+whole process, and babashka.ffi cannot tell whether other code set it on
+purpose.
+
+## Performance and limits
+
+The host determines how `babashka.ffi` calls C and how much each call costs.
+Binding metadata shows which backend it uses:
+
+```clojure
+(meta (ffi/cfn "abs" [:int] :int))
+;;=> #:babashka.ffi{:backend :trampoline}
+```
+
+### On the JVM
+
+On the JVM, the FFM linker supports every signature, including structs by
+value. It creates a downcall handle for each signature, and the JIT compiles
+the handle. This path has no fixed signature limits.
+
+A primitive call costs about 3 to 6 nanoseconds after JVM warmup.
+Creating a binding takes about 70 microseconds. Create bindings once
+and reuse them.
+
+Declare variadic tail types to avoid about 55 nanoseconds of inference per
+call. An inferred tail creates a binding on the first call with each new shape.
+
+Struct bindings support concurrent calls from multiple threads and
+reentrant calls.
+
+### In a babashka native binary
+
+An image cannot compile a downcall handle at run time, so babashka carries a
+fixed set of call signatures compiled ahead of time. A signature in that set
+calls through a trampoline in about 30 nanoseconds. The set covers:
+
+- A function with up to 6 arguments.
+- Up to 3 `:float` or `:double` arguments in any combination, or 4 of the
+  same floating-point type.
+- A function with only integer or pointer arguments, up to 10 arguments.
+- A function that returns `:float`, up to 4 arguments.
+
+Argument order does not change this set.
+
+On macOS on AArch64, a signature with a type narrower than 8 bytes after the
+eighth argument calls through libffi. A trampoline passes each argument as
+8 bytes, and that platform gives an argument on the stack its own width.
+
+Every shape in the set adds compiled code to the babashka binary. If a shape
+you need is missing, or a call you make often falls back to libffi, open an
+issue. The set can grow.
+
+Everything else calls through libffi: a fixed signature outside the set,
+every variadic call, and every struct call. A libffi call takes about 1
+microsecond.
+
+In a build without libffi, binding fails for variadic signatures and fixed
+signatures outside this set.
+
+These figures include only the call itself. In babashka, the interpreter
+usually costs more. A `loop` with `recur` adds roughly 30 nanoseconds per
+iteration before C runs.
+
+### On Node.js
+
+Run scripts on Node.js 26.1 or newer with [nbb](https://github.com/babashka/nbb):
+
+```sh
+nbb --classpath src examples/sqlite.cljc
+```
+
+To compile with ClojureScript or shadow-cljs, use JDK 25 or newer.
+For ClojureScript `:advanced` builds, set `:infer-externs true`.
+
+The binding metadata names the backend `:node`. These parts differ from the
+JVM:
+
+- Close an arena with `ffi/with-open`. It closes the arena when the body
+  returns. Do not return a promise that still uses the arena.
+- A pointer is a `Pointer`: an address, a size and the arena that owns it.
+- An allocation is a zeroed `Buffer`. An arena holds its buffers until it
+  closes. `shared-arena` is the same as `confined-arena`.
+- A 64-bit integer returns as a number when it is a safe integer, otherwise
+  as a bigint. Arguments accept either.
+- An unsigned 64-bit value reads as unsigned.
+- `read-array` returns a typed array and `write-array` takes one. The
+  eight-byte types use a `BigInt64Array`.
+- `byte-buffer` returns a `Buffer` view.
+- C must call a callback on the JavaScript thread. The function must not
+  throw and must not return a promise.
+- A binding with up to 4 arguments reports a wrong argument count as
+  `got more than 1` or `got fewer than 2`, without the exact count.
+
+`cfn` rejects these signatures when the binding is created:
+
+- A struct by value in a signature. Declare `:pointer` and pass the layout
+  through memory.
+- A variadic signature.
+- A function pointer as the symbol. Bind a function by name.
+
+On an Apple M-series machine, under nbb, a scalar call costs about 150
+nanoseconds and a scalar `read` about 550. A call from plain JavaScript
+costs about 12 nanoseconds.
+
+### String arguments
+
+A `:string` argument copies the string into native memory for the call and
+releases it afterwards. That copy costs about 300 nanoseconds on the JVM and
+in babashka, several times the call itself.
+
+If a loop passes the same string repeatedly, convert it once with `string->ptr`
+and declare the parameter as `:pointer`:
+
+```clojure
+(def strlen (ffi/cfn "strlen" [:pointer] :size_t))
+
+(with-open [arena (ffi/confined-arena)]
+  (let [p (ffi/string->ptr arena "hello world")]
+    (dotimes [_ 1000000] (strlen p))))
+```
+
+In a babashka binary, each call takes 379 nanoseconds through `:string` and 85
+nanoseconds through a pointer created once. An empty loop takes 26 nanoseconds
+per iteration.
+
+### Callbacks
+
+Creating a callback is not free in terms of performance, it takes about 8 us
+on the JVM, 2 to 4 us in babashka and 2 us on Node.js. In performance
+sensitive code, when possible, re-use a callback rather than creating it for
+every invocation:
+
+```clojure
+(def int-comparator
+  (ffi/callback (ffi/global-arena)
+                (fn [l r]
+                  (compare (ffi/read (ffi/reinterpret l 4) :int)
+                           (ffi/read (ffi/reinterpret r 4) :int)))
+                [:pointer :pointer] :int))
+
+(qsort values 5 4 int-comparator)
+```
+
+In a build with libffi, every callback goes through libffi, and an empty
+callback costs about 30 ns. In a build without libffi, a native image
+registers these callback shapes when it is built, and a callback costs about
+2 us:
+
+- Up to 4 arguments, with up to 2 `:double` arguments among them.
+- Up to 6 integer and pointer arguments. FSEvents calls back with 6 and
+  GLFW's key callback with 5.
+- No `:float`.
+- A `:void`, integer, `:pointer`, or `:double` return. For `:pointer`, return
+  a pointer, or `nil` for null.
+
+In a build without libffi, `callback` throws for a callback outside these
+shapes or with a struct by value.
+
+## Build your own native image
+
+Use Oracle GraalVM 25 or newer to build a native image with `babashka.ffi`.
+The library includes call trampolines and reachability metadata.
+
+1. Add the library, the GraalVM SDK and
+   [graal-build-time](https://github.com/clj-easy/graal-build-time) to
+   `deps.edn`:
+
+   ```clojure
+   {:deps {io.github.babashka/ffi {:git/url "https://github.com/babashka/ffi"
+                                   :git/sha "..."}
+           com.github.clj-easy/graal-build-time {:mvn/version "1.0.5"}}
+    :aliases {:native {:extra-deps {org.graalvm.sdk/nativeimage {:mvn/version "25.0.2"}}}}}
+   ```
+
+2. Compile the Java trampoline classes from source.
+   For a git dependency, use the sources in the library checkout under `~/.gitlibs`.
+   For a Maven dependency, first extract the sources from the jar:
+
+```sh
+   unzip -o "$(clojure -Spath -A:native | tr ':' '\n' | grep 'ffi-.*\.jar')" \
+     'babashka/ffi/impl/*.java' -d src-java
+   ```
+
+   Replace `path/to/ffi/src-java` below with the source directory.
+   For sources extracted from the jar, use `src-java`.
+
+   ```sh
+   javac --release 25 -cp "$(clojure -Spath -A:native)" -d target/classes \
+     path/to/ffi/src-java/babashka/ffi/impl/FfiTrampoline.java \
+     path/to/ffi/src-java/babashka/ffi/impl/FfiTrampolineOrdered.java \
+     path/to/ffi/src-java/babashka/ffi/impl/LibffiClosure.java
+   ```
+
+3. Compile your namespaces ahead of time into `target/classes`.
+
+4. Build the image:
+
+   ```sh
+   native-image \
+     -cp "$(clojure -Spath -A:native):target/classes" \
+     --features=clj_easy.graal_build_time.InitClojureClasses \
+     -H:+ForeignAPISupport \
+     --enable-native-access=ALL-UNNAMED \
+     --no-fallback \
+     -o my-program my.main
+   ```
+
+Use `graal-build-time` to initialize `babashka.ffi` and the other Clojure
+namespaces at build time.
+
+See `script/native_test.clj` for a complete build example.
+
+For a Windows image, add these options in step 4:
+
+```sh
+-H:+UnlockExperimentalVMOptions
+-H:ConfigurationResourceRoots=babashka/ffi/native-image-windows
+```
+
+Windows assigns argument registers by position, so its image uses
+`FfiTrampolineOrdered`, a trampoline per argument order. Other images use
+`FfiTrampoline` and leave the other class out. The options register the
+callback shapes that only Windows needs.
+
+The limits in [In a babashka native binary](#in-a-babashka-native-binary)
+and [Callbacks](#callbacks) apply. This build does not link libffi. Binding
+fails for structs passed by value, variadic signatures, and fixed signatures
+outside the trampoline set. `callback` fails for structs passed by value and
+for shapes outside the registered set.
+
+To link libffi, as babashka does in its own build:
+
+1. Add `path/to/ffi/src-java/babashka/ffi/impl/Libffi.java` to the `javac`
+   command in step 2.
+2. Set `BABASHKA_FEATURE_LIBFFI=true` in the environment of `native-image`.
+3. Add these options in step 4. The last one can also be the path of a
+   static libffi archive:
+
+   ```sh
+   -EBABASHKA_FEATURE_LIBFFI
+   -H:+UnlockExperimentalVMOptions
+   -H:NativeLinkerOption=-lffi
+   ```
+
+`babashka.ffi` loads the libffi bindings only when the variable is `true`
+while the image is built. With the variable set and no libffi to link,
+the image does not link.
+
+On macOS on AArch64, a signature with a type narrower than 8 bytes after the
+eighth argument does not use a trampoline. Without libffi it throws when the
+binding is made.
+
+## Examples
+
+The [examples](https://github.com/babashka/ffi/blob/ed83767193add2b15d8ef2237f902a7e04f4a615/examples) directory contains complete programs for SQLite,
+CPython, libffi, and raylib, with a note on running each on either host.
+
+These libraries use `babashka.ffi`:
+
+- [babashka.sqlite](https://github.com/babashka/babashka.sqlite), including
+  callbacks and aggregates
+- [babashka.duckdb](https://github.com/babashka/babashka.duckdb)
+
+
+<!-- API.md -->
+
+# Table of contents
+-  [`babashka.ffi`](#babashka.ffi)  - Call functions in native shared libraries.
+    -  [`address`](#babashka.ffi/address) - Returns the native address of pointer p as a Clojure long.
+    -  [`alignof`](#babashka.ffi/alignof) - Returns the alignment, in bytes, of type keyword t or of a struct layout.
+    -  [`alloc`](#babashka.ffi/alloc) - Allocates zeroed native memory in arena and returns its pointer.
+    -  [`auto-arena`](#babashka.ffi/auto-arena) - Returns an arena that the garbage collector manages.
+    -  [`byte-buffer`](#babashka.ffi/byte-buffer) - Returns a java.nio.ByteBuffer view of n bytes of native memory at pointer p.
+    -  [`callback`](#babashka.ffi/callback) - Creates a C function pointer that invokes f.
+    -  [`cfn`](#babashka.ffi/cfn) - Creates a Clojure function that calls the C function sym.
+    -  [`clone`](#babashka.ffi/clone) - Allocates a copy of pointer src in arena with the same size and returns the new pointer.
+    -  [`confined-arena`](#babashka.ffi/confined-arena) - Returns an arena for one thread.
+    -  [`copy`](#babashka.ffi/copy) - Copies bytes from pointer src to pointer dst.
+    -  [`defcfn`](#babashka.ffi/defcfn) - Defines name as a C function binding created by cfn: (defcfn sqlite3-open "sqlite3_open" [:string :pointer] :int) (defcfn sqlite3-open "Opens the database at path, storing the handle in out-param pp." "sqlite3_open" [:string :pointer] :int) An optional docstring and attribute map can precede the C symbol, argument types, and return type.
+    -  [`find-symbol`](#babashka.ffi/find-symbol) - Finds sym and returns a pointer to it.
+    -  [`global-arena`](#babashka.ffi/global-arena) - Returns the global arena.
+    -  [`load-library`](#babashka.ffi/load-library) - Loads a shared library and adds it to the symbol search.
+    -  [`load-system-library`](#babashka.ffi/load-system-library) - Loads a shared library by its short name.
+    -  [`null`](#babashka.ffi/null) - The NULL pointer.
+    -  [`null?`](#babashka.ffi/null?) - Returns true for a NULL pointer.
+    -  [`place`](#babashka.ffi/place) - Returns a place for read and write in layout t.
+    -  [`pointer?`](#babashka.ffi/pointer?) - Returns true when x is a pointer: a MemorySegment of native memory.
+    -  [`ptr->string`](#babashka.ffi/ptr->string) - Returns the NUL-terminated UTF-8 string at p.
+    -  [`read`](#babashka.ffi/read) - Reads a value of type t from p.
+    -  [`read-array`](#babashka.ffi/read-array) - Copies n elements of type t from pointer p, at byte offset (default 0), into a new Java array.
+    -  [`reinterpret`](#babashka.ffi/reinterpret) - Returns a view of segment seg with byte size size.
+    -  [`segment`](#babashka.ffi/segment) - Returns a pointer to addr.
+    -  [`shared-arena`](#babashka.ffi/shared-arena) - Returns an arena for multiple threads.
+    -  [`size`](#babashka.ffi/size) - Returns the size of pointer p in bytes.
+    -  [`sizeof`](#babashka.ffi/sizeof) - Returns the size of a type keyword or struct layout, in bytes.
+    -  [`slice`](#babashka.ffi/slice) - Returns a slice of seg at byte offset.
+    -  [`string->ptr`](#babashka.ffi/string->ptr) - Copies s into arena as a NUL-terminated UTF-8 string and returns its pointer.
+    -  [`with-open`](#babashka.ffi/with-open) - Evaluates body with each name bound to its value.
+    -  [`write`](#babashka.ffi/write) - Writes v as type t to p.
+    -  [`write-array`](#babashka.ffi/write-array) - Copies Java array arr into memory at pointer p, at byte offset (default 0), as elements of type t.
+    -  [`write-string`](#babashka.ffi/write-string) - Writes s to p as a NUL-terminated UTF-8 string at byte offset (default 0).
+
+-----
+# <a name="babashka.ffi">babashka.ffi</a>
+
+
+Call functions in native shared libraries.
+
+Load a library, bind C functions with explicit argument and return types,
+and manage native memory:
+
+    (require '[babashka.ffi :as ffi])
+    (ffi/load-system-library "sqlite3")
+    (def sqlite3-open (ffi/cfn "sqlite3_open" [:string :pointer] :int))
+    (with-open [arena (ffi/confined-arena)]
+      (let [pp (ffi/alloc arena :pointer)]
+        (sqlite3-open "x.db" pp)
+        (ffi/read pp :pointer)))
+
+Every allocation belongs to an arena. The arena controls the lifetime of
+the memory.
+
+Use these type keywords:
+
+    :void
+    :int :uint :long :ulong :int8 :uint8 :int16 :uint16 :int32
+    :uint32 :int64 :uint64 :size_t :ssize_t :char :byte
+    :bool :pointer :string :double :float
+
+A pointer is a native java.lang.foreign.MemorySegment with a size. read and
+write check each access against this size. Pointers from C have size zero.
+Use reinterpret to specify their size before access.
+
+:bool represents a one-byte C boolean and returns true or false.
+For predicates declared to return C int, use :int and test with zero?.
+
+A layout describes memory: [:struct [[name type] ...]] for a struct and
+[:array type n] for a fixed array. read returns a struct as a map and an
+array as a vector. write accepts a map for a struct and a sequence for an
+array. A field of a struct can be either, so `char name[32]` is
+[:name [:array :char 32]].
+
+[:union [[name type] ...]] describes a C union. read returns a union as a
+pointer to its bytes. Read the active member from that pointer using its
+type. write takes a [member value] pair. Unions cannot be passed by value.
+
+Use place to select a layout member by name or by a path of names and array
+indices. Pass the result to read or write instead of a type. A place stores
+the member's offset and type.
+
+read-array and write-array copy elements of one scalar type between
+native memory and a Java array of that width, as a memcpy.
+
+Use a layout in a function signature to pass or return a struct by value.
+Represent struct values as maps:
+
+    (ffi/defcfn c-div "div" [:int :int] [:struct [[:quot :int] [:rem :int]]])
+    (c-div 7 2)   ;=> {:quot 3 :rem 1}
+
+On the JVM, struct calls use the FFM linker and need only the JDK. Native
+images use libffi for struct calls. See doc/guide.md.
+
+Native images compile a fixed set of fast call shapes: up to six
+arguments, at most three mixed floating-point arguments or four of the
+same floating-point type, up to 10 integer or pointer arguments, and a
+:float return with up to four arguments. A fixed signature outside this
+set requires libffi. Binding fails if libffi is unavailable.
+
+Native images use libffi for every variadic call. Without libffi, a
+variadic call throws. In a native image, callbacks support up to four
+arguments with at most two :double arguments, or up to six
+integer and pointer arguments. Callbacks do not support :float. The
+callback return type must be :void, an integer type, :pointer, or :double.
+Argument order does not affect these limits. See doc/guide.md for details
+and workarounds.
+
+Add :& to argtypes to declare a variadic C function. The types before :& are
+the fixed parameters. Types after :& declare the tail once. With no types
+after :&, each call infers the tail types from its values.
+Integers and pointers use 64-bit integers. C promotion converts floats to
+doubles. Strings use C strings:
+
+    (ffi/defcfn c-open "open" [:string :int :&] :int)
+    (c-open path O_RDONLY)         ; empty tail
+    (c-open path flags 0644)       ; one-int tail, same binding
+
+
+
+
+## <a name="babashka.ffi/address">`address`</a>
+``` clojure
+(address p)
+```
+Function.
+
+Returns the native address of pointer p as a Clojure long.
+
+## <a name="babashka.ffi/alignof">`alignof`</a>
+``` clojure
+(alignof t)
+```
+Function.
+
+Returns the alignment, in bytes, of type keyword t or of a struct layout.
+
+## <a name="babashka.ffi/alloc">`alloc`</a>
+``` clojure
+(alloc arena n)
+(alloc arena n alignment)
+```
+Function.
+
+Allocates zeroed native memory in arena and returns its pointer.
+n is an integer byte count, a type keyword, or a struct layout.
+
+Use a confined arena for access from one thread or a shared arena for
+access from multiple threads. Closing the arena releases its memory.
+
+A type or layout uses natural alignment. An integer byte count uses
+alignment 16. Specify an alignment to override this value.
+
+For memory allocated by C, bind the allocator with cfn and release the
+result with the matching C deallocator.
+
+CAUTION: Do not close the arena while C uses its memory.
+C can access released memory.
+
+## <a name="babashka.ffi/auto-arena">`auto-arena`</a>
+``` clojure
+(auto-arena)
+```
+Function.
+
+Returns an arena that the garbage collector manages.
+Keep the arena reachable while C uses its pointers. You cannot close it.
+
+## <a name="babashka.ffi/byte-buffer">`byte-buffer`</a>
+``` clojure
+(byte-buffer p n)
+```
+Function.
+
+Returns a java.nio.ByteBuffer view of n bytes of native memory at pointer p.
+The buffer and native memory share the same bytes.
+
+CAUTION: Do not use the buffer after you release the native memory. An
+invalid memory access can stop the process.
+
+The byte order is big-endian, as it is for each new ByteBuffer. If you need a
+different byte order, set it with .order.
+
+## <a name="babashka.ffi/callback">`callback`</a>
+``` clojure
+(callback arena f argtypes rettype)
+```
+Function.
+
+Creates a C function pointer that invokes f. arena owns the pointer, which
+is valid until the arena releases it.
+argtypes and rettype use the cfn type keywords and struct layouts. f
+receives :pointer arguments as zero-size pointers and :bool arguments as
+booleans. Numeric arguments are passed as numbers. A struct argument is
+passed as a map, and f returns a struct as a map. For a :pointer return, f
+must return a pointer or nil for NULL.
+
+Choose the arena for the thread that calls back:
+
+    (ffi/callback (ffi/shared-arena) f [:pointer] :void)
+
+A shared arena allows C to invoke the callback from any thread, including a
+thread that your code did not create. Use it for asynchronous callbacks, such
+as event-loop notifications. A confined arena accepts a call from its own
+thread only. Use it for synchronous callbacks, such as a comparison
+function. A global arena never releases the pointer.
+
+An automatic arena releases the pointer once the pointer itself becomes
+unreachable. The garbage collector cannot see the copy that C holds. Use an
+automatic arena only when your reference outlives every call that C can make.
+
+Creating a callback is not free in terms of performance, it takes about 8 us
+on the JVM and 2 to 4 us in babashka. In performance sensitive code, when
+possible, re-use a callback rather than creating it for every invocation.
+
+CAUTION: Unregister the callback before its arena releases the pointer.
+Catch exceptions inside f. An uncaught exception can stop the process.
+
+## <a name="babashka.ffi/cfn">`cfn`</a>
+``` clojure
+(cfn sym argtypes rettype)
+(cfn lib sym argtypes rettype)
+```
+Function.
+
+Creates a Clojure function that calls the C function sym. sym is a C symbol
+name or a function pointer. argtypes is a vector of argument types. rettype
+is the return type. Use type keywords for scalars and layouts for structs
+passed by value. Struct values are maps of their fields. Struct calls
+require libffi in a native image and only the JDK on the JVM.
+
+Use a function pointer for a function that has no exported name. The pointer
+can come from a loader, C function, struct field, find-symbol, or callback.
+
+A library value limits the search to one library and its dependencies.
+Without a library value, cfn searches all loaded libraries. Then it searches
+the default system lookup. The first call resolves the symbol. You can
+create the binding before you load its library.
+
+A :& in argtypes declares a variadic C function. The types before :& are
+the fixed parameters. Types after :& declare the variadic argument types.
+With no types after :&, each call infers them from its values.
+
+## <a name="babashka.ffi/clone">`clone`</a>
+``` clojure
+(clone arena src)
+```
+Function.
+
+Allocates a copy of pointer src in arena with the same size and returns
+the new pointer. Use reinterpret to specify a size for pointers from C.
+
+## <a name="babashka.ffi/confined-arena">`confined-arena`</a>
+``` clojure
+(confined-arena)
+```
+Function.
+
+Returns an arena for one thread.
+Create this arena in with-open to release its memory.
+
+## <a name="babashka.ffi/copy">`copy`</a>
+``` clojure
+(copy src dst)
+(copy src dst n)
+```
+Function.
+
+Copies bytes from pointer src to pointer dst. Without n, copies the byte
+size of src. dst must be at least that large. With n, copies n bytes.
+Returns nil.
+
+Use reinterpret to specify a size for pointers from C. To copy into the
+middle of dst, slice it first:
+
+    (ffi/copy src (ffi/slice dst 16) n)
+
+Supports overlapping regions, as with memmove.
+
+## <a name="babashka.ffi/defcfn">`defcfn`</a>
+``` clojure
+(defcfn name docstring? attr-map? sym argtypes rettype)
+(defcfn name docstring? attr-map? sym argtypes rettype native-fn & fn-tail)
+```
+Macro.
+
+Defines name as a C function binding created by cfn:
+
+    (defcfn sqlite3-open "sqlite3_open" [:string :pointer] :int)
+
+    (defcfn sqlite3-open
+      "Opens the database at path, storing the handle in out-param pp."
+      "sqlite3_open" [:string :pointer] :int)
+
+An optional docstring and attribute map can precede the C symbol, argument
+types, and return type. Preserves metadata on name, including ^:private.
+
+The :library key in the attribute map selects a library for cfn:
+
+    (def sqlite (delay (ffi/load-library (extract-bundled-library!))))
+    (defcfn sqlite3-open {:library sqlite} "sqlite3_open"
+      [:string :pointer] :int)
+
+The value can be a library map or a function that returns one. It can also
+be an IDeref object that holds a library map.
+
+Without :library, a binding searches all loaded libraries. Then it searches
+the default system lookup. A system library with the same name can supply
+the symbol.
+
+The wrapper form binds the raw C function to a local name and defines name
+as the wrapper:
+
+    (defcfn open-db
+      "sqlite3_open_v2" [:string :pointer :int :string] :int
+      open-native
+      [filename flags]
+      (with-open [arena (ffi/confined-arena)]
+        (let [pdb (ffi/alloc arena :pointer)
+              code (open-native filename pdb flags nil)]
+          (if (zero? code)
+            (ffi/read pdb :pointer)
+            (throw (ex-info "open failed" {:code code}))))))
+
+The symbol after the return type names the raw binding. Only the wrapper
+body can use this name. The forms after the raw name are a normal fn tail.
+The wrapper can have multiple arities. Its argument lists can differ from
+the C function. The raw name does not enter the namespace. The wrapper
+form needs a literal argtypes vector. Only the plain form accepts an
+argtypes expression.
+
+## <a name="babashka.ffi/find-symbol">`find-symbol`</a>
+``` clojure
+(find-symbol sym)
+(find-symbol lib sym)
+```
+Function.
+
+Finds sym and returns a pointer to it. Returns nil for an unknown symbol.
+
+A library value limits the search to one library and its dependencies.
+Without a library value, find-symbol searches all loaded libraries. Then it
+searches the default system lookup.
+
+## <a name="babashka.ffi/global-arena">`global-arena`</a>
+``` clojure
+(global-arena)
+```
+Function.
+
+Returns the global arena. Its memory exists until the process stops.
+You cannot close this arena.
+
+## <a name="babashka.ffi/load-library">`load-library`</a>
+``` clojure
+(load-library lib)
+```
+Function.
+
+Loads a shared library and adds it to the symbol search.
+
+Use load-system-library for file names that follow platform conventions.
+
+lib can be a path, a vector of candidates, or a map of operating systems to
+candidates. The function tries vector entries in order. An operating-system
+map uses the keys :mac, :linux, and :windows:
+
+    (ffi/load-library
+      {:mac ["/opt/homebrew/opt/openssl@3/lib/libcrypto.3.dylib"
+             "/usr/local/opt/openssl@3/lib/libcrypto.3.dylib"]
+       :linux "libcrypto.so.3"})
+
+:darwin is an alias for :mac. For a bare name, the function also searches
+common installation directories. Returns a library map whose :path value
+identifies the loaded candidate. The map can be the first argument to cfn.
+In that form, cfn searches this library and its dependencies.
+
+## <a name="babashka.ffi/load-system-library">`load-system-library`</a>
+``` clojure
+(load-system-library name)
+```
+Function.
+
+Loads a shared library by its short name. For example, "z" selects
+libz.dylib, libz.so, or z.dll. On Linux, the search also includes versioned
+names such as libz.so.1. Returns the same library map as load-library.
+
+## <a name="babashka.ffi/null">`null`</a>
+
+
+
+
+The NULL pointer.
+
+## <a name="babashka.ffi/null?">`null?`</a>
+``` clojure
+(null? p)
+```
+Function.
+
+Returns true for a NULL pointer. Returns false for all other pointers.
+
+## <a name="babashka.ffi/place">`place`</a>
+``` clojure
+(place t)
+(place t path)
+```
+Function.
+
+Returns a place for read and write in layout t. path is a member name
+or a vector of member names and array indices. Without a path, returns
+a place for the whole layout.
+
+    (def parent (place bone :parent))
+    (read p parent)                          ;=> 7
+    (write p parent 3)
+    (read p (place outer [:msgs 1 :data :result]))
+    (read p (place point))
+
+Uses the member's type for reads and writes: a struct as a map, an array
+as a vector, a union as a pointer on read and a pair on write. A path to
+a union member accepts the member's value directly on write.
+
+Throws for an invalid path. Create a place once and reuse it.
+
+## <a name="babashka.ffi/pointer?">`pointer?`</a>
+``` clojure
+(pointer? x)
+```
+Function.
+
+Returns true when x is a pointer: a MemorySegment of native memory.
+
+## <a name="babashka.ffi/ptr->string">`ptr->string`</a>
+``` clojure
+(ptr->string p)
+(ptr->string p limit)
+```
+Function.
+
+Returns the NUL-terminated UTF-8 string at p. Returns nil for a NULL
+pointer.
+
+A pointer returned by C has no size, so the read runs to the first NUL
+byte. This is what a :string return type does.
+
+limit is a maximum byte count. If p has a nonzero size, the read is also
+bounded by that size. Throws if no NUL byte occurs within these bounds.
+
+CAUTION: Without a limit, ptr->string can read past a buffer that has no
+NUL byte. This can stop the process.
+
+## <a name="babashka.ffi/read">`read`</a>
+``` clojure
+(read p t)
+(read p t offset)
+```
+Function.
+
+Reads a value of type t from p. The default byte offset is zero.
+
+t is a type keyword, a layout, or a place returned by place. A place
+specifies the layout member's type and offset.
+
+Checks the access against the size of p. Rejects a zero-size pointer.
+reinterpret specifies a valid size.
+
+## <a name="babashka.ffi/read-array">`read-array`</a>
+``` clojure
+(read-array p t n)
+(read-array p t n offset)
+```
+Function.
+
+Copies n elements of type t from pointer p, at byte offset (default 0),
+into a new Java array. Returns the array.
+
+Copies raw bytes without converting elements. For example,
+:int, :uint and :int32 return an int[] with the same bits, so a
+:uint above Integer/MAX_VALUE reads as a negative int. :long and the other
+eight-byte types fill a long[], and :pointer fills a long[] of addresses.
+:byte, :char, :int8, :uint8 and :bool fill a byte[]. For pointers, use
+read with [:array :pointer n].
+
+For an array of structs, or for elements decoded the way read decodes
+them, use read with an [:array t n] layout.
+
+## <a name="babashka.ffi/reinterpret">`reinterpret`</a>
+``` clojure
+(reinterpret seg size)
+(reinterpret seg size arena)
+(reinterpret seg size arena cleanup)
+```
+Function.
+
+Returns a view of segment seg with byte size size.
+
+Without an arena, the view retains seg's lifetime.
+
+With an arena, the view is valid only while that arena is open. A read after
+the arena closes throws. The arena calls the optional cleanup function with
+the view when it closes. Use this function for a C library deallocator.
+
+CAUTION: Give the actual size. The runtime cannot know if this size is
+correct. A larger size permits out-of-bounds reads.
+
+CAUTION: If the arena is closed, do not pass the view to C. C can access the
+released memory.
+
+## <a name="babashka.ffi/segment">`segment`</a>
+``` clojure
+(segment addr)
+(segment addr size)
+```
+Function.
+
+Returns a pointer to addr. The default size is zero.
+A specified nonzero size enables bounds checks.
+
+CAUTION: Keep addr before size. A transposed call can stop the process at
+the first read.
+
+## <a name="babashka.ffi/shared-arena">`shared-arena`</a>
+``` clojure
+(shared-arena)
+```
+Function.
+
+Returns an arena for multiple threads.
+Create this arena in with-open to release its memory.
+
+## <a name="babashka.ffi/size">`size`</a>
+``` clojure
+(size p)
+```
+Function.
+
+Returns the size of pointer p in bytes. A pointer that C returned has
+size 0.
+
+## <a name="babashka.ffi/sizeof">`sizeof`</a>
+``` clojure
+(sizeof t)
+```
+Function.
+
+Returns the size of a type keyword or struct layout, in bytes. The size
+of a struct includes padding.
+
+## <a name="babashka.ffi/slice">`slice`</a>
+``` clojure
+(slice seg offset)
+(slice seg offset len)
+```
+Function.
+
+Returns a slice of seg at byte offset. By default, the slice ends with seg.
+len is an integer byte count, a type keyword, or a layout. To select one
+struct from an array:
+
+    (slice arr (* i (sizeof point)) point)
+
+CAUTION: Keep offset before len. A transposed call throws only if the result
+does not fit in seg.
+
+## <a name="babashka.ffi/string->ptr">`string->ptr`</a>
+``` clojure
+(string->ptr arena s)
+```
+Function.
+
+Copies s into arena as a NUL-terminated UTF-8 string and returns its
+pointer. The arena controls the lifetime of the string.
+
+## <a name="babashka.ffi/with-open">`with-open`</a>
+``` clojure
+(with-open bindings & body)
+```
+Macro.
+
+Evaluates body with each name bound to its value. Calls .close on each
+value in reverse order when body returns or throws.
+
+CAUTION: On Node.js the arena closes when body returns. Do not return a
+promise that still uses it.
+
+## <a name="babashka.ffi/write">`write`</a>
+``` clojure
+(write p t v)
+(write p t v offset)
+```
+Function.
+
+Writes v as type t to p. The default byte offset is zero. Returns nil.
+
+t is a type keyword, a layout, or a place returned by place. When a place
+selects a union member, pass the member's value directly.
+
+Checks the access against the size of p. Rejects a zero-size pointer.
+reinterpret specifies a valid size.
+
+## <a name="babashka.ffi/write-array">`write-array`</a>
+``` clojure
+(write-array p t arr)
+(write-array p t arr offset)
+```
+Function.
+
+Copies Java array arr into memory at pointer p, at byte offset (default
+0), as elements of type t. Returns nil.
+
+Copies raw bytes without converting elements. arr must be a Java array
+of the matching type: an int[] for :int, a long[] for :long or :pointer, a
+byte[] for :char.
+
+## <a name="babashka.ffi/write-string">`write-string`</a>
+``` clojure
+(write-string p s)
+(write-string p s offset)
+```
+Function.
+
+Writes s to p as a NUL-terminated UTF-8 string at byte offset (default 0).
+Returns nil.
+
+The write takes the UTF-8 byte count of s plus one byte.
+(alength (.getBytes s "UTF-8")) is that byte count without the NUL.
+Checks the write against the size of p. Rejects a zero-size pointer.
+reinterpret specifies a valid size.
