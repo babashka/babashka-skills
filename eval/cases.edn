@@ -70,4 +70,10 @@
  {:id :main-guard
   :prompt "Write a babashka script greet.clj with a -main function that prints hello and its arguments. I also want to load the file in a REPL to try functions without running -main."
   :pass [#"babashka\.file"]
-  :fail [#"(?m)^\(apply -main \*command-line-args\*\)|(?m)^\(-main"]}]
+  :fail [#"(?m)^\(apply -main \*command-line-args\*\)|(?m)^\(-main"]}
+ {:id :nrepl-shell
+  :tools false
+  :prompt "An nREPL server is running and its port is in .nrepl-port. How do I evaluate (+ 1 2) on it from the shell with babashka, without writing a script file?"
+  :pass [#"repl --connect[^\n`]*(-e|--eval)"]
+  :ok [#"nrepl\.core" #"\| *bb repl --connect"]
+  :fail [#"bencode\.core" #"(?i)defn[^\n]*bencode" #"java\.net\.Socket" #"(?i)no built-?in"]}]
