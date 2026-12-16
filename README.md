@@ -17,6 +17,12 @@ From a shell:
 claude plugin install babashka --marketplace babashka/skills
 ```
 
+Updates do not install on their own. To get the latest skill, run `/plugin marketplace update babashka` in Claude Code, or from a shell:
+
+```shell
+claude plugin update babashka@babashka
+```
+
 ## Finding gaps in the skill
 
 Your own Claude Code sessions show what the skill still misses. With the skill installed, paste this prompt into Claude Code:
