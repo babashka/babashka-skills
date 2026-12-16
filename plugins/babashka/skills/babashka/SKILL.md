@@ -13,7 +13,7 @@ Trust these facts over what you remember:
 - Put the dependencies of a script in a bb.edn next to the script. bb reads it even when the script runs from another directory. For a single file, call `(babashka.deps/add-deps '{:deps {...}})` at the top.
 - In .cljc files, bb takes the first of the `:bb` and `:clj` branches. Put `:bb` before `:clj` to give bb its own branch.
 
-Run `bb tasks` to see which tasks the project defines. Follow its naming conventions. Here are two ideas for new tasks in `bb.edn`.
+Run `bb tasks` and follow the project's existing task names. Here are two conventions for new tasks in `bb.edn`.
 
 - A `dev` task can start a REPL, server or file watcher. If the project defines independent `nrepl` and `watch` tasks, `-dev {:depends [nrepl watch]}` and `dev {:task (run '-dev {:parallel true})}` let `bb dev` start both in parallel.
 - A `publish` task can deploy a library's current version to Clojars. The task can also implement `--bump` to update version numbers before building. See [Publish a library](guides/build.md#publish-a-library).
