@@ -75,43 +75,26 @@ in the local Maven repository. Neither task needs a deployment dependency.
 
 ## Publish a library
 
-To offer `bb publish`, define a `publish` task in `bb.edn` that deploys the
-current version to Clojars. If the project already has a `bump-release` task,
-you can add a `--bump` flag to run it first, as in this example.
-In `jar`, read the version from the file that `bump-release` updates, e.g.
-replace `"0.1.0"` with `(clojure.string/trim (slurp "VERSION"))`.
-
-Add the `io.github.babashka/deps-deploy` coordinate from [SKILL.md](../SKILL.md)
-to `:deps` in `bb.edn`. Require `[babashka.deps-deploy :as dd]` in `build.clj`.
+To offer `bb publish`, add `publish {:exec-fn build/deploy}` to `:tasks` in
+`bb.edn` and the `io.github.babashka/deps-deploy` coordinate from
+[SKILL.md](../SKILL.md) to `:deps`. Require `[babashka.deps-deploy :as dd]` in `build.clj`.
 When migrating from `slipset/deps-deploy`, replace
 `deps-deploy.deps-deploy/deploy` with `dd/deploy`.
 
 ```clojure
-(defn deploy [{:keys [sign]}]
+(defn deploy
+  "Publish the library to Clojars"
+  {:org.babashka/cli {:spec {:sign {:coerce :boolean :desc "Sign with GPG"}}}}
+  [{:keys [sign]}]
   (let [opts (jar nil)]
     (dd/deploy {:artifact (:jar-file opts)
                 :pom-file (b/pom-path opts)
                 :sign-releases? (boolean sign)})))
 ```
 
-In `bb.edn`, include `"bb"` and `"."` in `:paths` and add
-`publish {:exec-fn tasks/publish}` to `:tasks`. In `bb/tasks.clj`,
-use `requiring-resolve` after the bump in case `build.clj` reads the version
-when the namespace loads.
-
-```clojure
-(ns tasks
-  (:require [babashka.tasks :refer [run]]))
-
-(defn publish
-  "Publish the library to Clojars"
-  {:org.babashka/cli
-   {:spec {:bump {:coerce :boolean :desc "Run bump-release first"}
-           :sign {:coerce :boolean :desc "Sign with GPG"}}}}
-  [{:keys [bump sign]}]
-  (when bump (run 'bump-release))
-  ((requiring-resolve 'build/deploy) {:sign sign}))
-```
+To support `bb publish --bump`, add `:bump {:coerce :boolean}` to `:spec`.
+When the flag is set, update the project's version numbers before calling
+`jar`. Read the version inside `jar` so it picks up the change.
 
 `bb publish --help` shows the options. Set `CLOJARS_USERNAME` and use a
 deploy token for `CLOJARS_PASSWORD`.
