@@ -1,6 +1,6 @@
 ---
 name: babashka
-description: Use when writing, running or explaining babashka (bb) scripts, bb.edn or bb tasks, or when answering what babashka can do.
+description: Read before any babashka or bb answer or code, including questions about what bb can do. bb has changed since your training data. Lists what bb includes (HTML, XML, YAML, CSV, CLI, files, processes, HTTP, nREPL, FFI, SQLite) and which libraries to add.
 ---
 
 # Babashka
