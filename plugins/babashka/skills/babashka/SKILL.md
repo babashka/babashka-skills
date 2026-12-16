@@ -38,6 +38,7 @@ Built in, no dependency needed. Prefer these over hand-written code, shell tools
 - Terminal: `babashka.terminal`, JLine 4 (`org.jline.*`). Classes: `references/jline.md`. For terminal UI apps, use charm.clj below.
 - Async: `clojure.core.async`
 - Builds and dependency resolution: `clojure.tools.build.api`, `clojure.tools.deps`. A build.clj with jar, uber or install runs in bb without the Clojure CLI. Call it from a bb task, not with `clojure -T:build`: put `"."` in `:paths` in bb.edn and write `uber {:requires ([build]) :task (build/uber nil)}`.
+  - For an executable uberjar, use `(:gen-class)` in the main namespace and call `b/compile-clj` before `b/uber`. This works from bb and requires Java.
 - Logging: `taoensso.timbre`, `clojure.tools.logging`
 - Reading and rewriting Clojure code: `rewrite-clj.zip`, `edamame.core`
 - Tests: `clojure.test`, `clojure.test.check`
