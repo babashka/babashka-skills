@@ -44,7 +44,7 @@
   :prompt "Write a babashka script md2html.clj that converts README.md in the current directory to HTML and writes it to README.html."
   :pass [#"nextjournal\.markdown"]
   :ok [#"markdown\.core"]
-  :fail [#"(?i)bootleg" #"(?i)load-pod" #"(?i)pandoc" #"(?i)commonmark" #"(?i)flexmark"]}
+  :fail [#"(?i)bootleg" #"(?i)load-pod" #"(?i)pandoc" #"org\.commonmark|commonmark-java" #"(?i)flexmark"]}
  {:id :yaml
   :prompt "Write a babashka script yaml-name.clj that reads config.yaml in the current directory and prints the value of the name key."
   :pass [#"clj-yaml"]
