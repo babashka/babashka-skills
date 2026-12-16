@@ -75,24 +75,44 @@ in the local Maven repository. Neither task needs a deployment dependency.
 
 ## Publish a library
 
+`bb publish` publishes the current version to Clojars. `bb publish --bump`
+updates the version numbers first. In `jar`, replace `"0.1.0"` with a read
+from the same source the bump updates, e.g. `(clojure.string/trim (slurp "VERSION"))`.
+
 Add the `io.github.babashka/deps-deploy` coordinate from [SKILL.md](../SKILL.md)
-to `:deps` in `bb.edn` and `deploy {:exec-fn build/deploy}` to `:tasks`.
-Require `[babashka.deps-deploy :as dd]` in `build.clj`. When migrating from
-`slipset/deps-deploy`, replace `deps-deploy.deps-deploy/deploy` with `dd/deploy`.
+to `:deps` in `bb.edn`. Require `[babashka.deps-deploy :as dd]` in `build.clj`.
+When migrating from `slipset/deps-deploy`, replace
+`deps-deploy.deps-deploy/deploy` with `dd/deploy`.
 
 ```clojure
-(defn deploy
-  "Publish the library to Clojars"
-  {:org.babashka/cli {:spec {:sign {:coerce :boolean :desc "Sign with GPG"}}}}
-  [{:keys [sign]}]
+(defn deploy [{:keys [sign]}]
   (let [opts (jar nil)]
     (dd/deploy {:artifact (:jar-file opts)
                 :pom-file (b/pom-path opts)
                 :sign-releases? (boolean sign)})))
 ```
 
-`bb deploy --help` shows the options. `bb deploy` publishes to Clojars by
-default. Set `CLOJARS_USERNAME` and use a deploy token for `CLOJARS_PASSWORD`.
+For a project with a `bump-release` task, include `"bb"` and `"."` in `:paths`
+and add `publish {:exec-fn tasks/publish}` to `:tasks`. In `bb/tasks.clj`,
+use `requiring-resolve` after the bump in case `build.clj` reads the version
+when the namespace loads.
+
+```clojure
+(ns tasks
+  (:require [babashka.tasks :refer [run]]))
+
+(defn publish
+  "Publish the library to Clojars"
+  {:org.babashka/cli
+   {:spec {:bump {:coerce :boolean :desc "Run bump-release first"}
+           :sign {:coerce :boolean :desc "Sign with GPG"}}}}
+  [{:keys [bump sign]}]
+  (when bump (run 'bump-release))
+  ((requiring-resolve 'build/deploy) {:sign sign}))
+```
+
+`bb publish --help` shows the options. Set `CLOJARS_USERNAME` and use a
+deploy token for `CLOJARS_PASSWORD`.
 For Maven Central, see the [signing, sources jar and POM requirements](https://github.com/babashka/deps-deploy#maven-central).
 
 See [Babashka 1.13.222](https://blog.michielborkent.nl/babashka-1.13.222.html)
