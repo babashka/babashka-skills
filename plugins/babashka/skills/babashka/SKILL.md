@@ -18,7 +18,7 @@ Built in, no dependency needed. Prefer these over hand-written code, shell tools
 - HTML parsing: `org.jsoup.Jsoup`. Classes: `references/jsoup.md`
 - XML: `clojure.data.xml`
 - JSON: `cheshire.core`, `clojure.data.json`
-- YAML: `clj-yaml.core`
+- YAML: `clj-yaml.core`. It parses YAML 1.1, not 1.2: `yes`, `no`, `on` and `off` become booleans, `010` is octal and `12:30` is the number 750. Quote such values to keep them as strings.
 - CSV: `clojure.data.csv`
 - Transit: `cognitect.transit`
 - Markdown to HTML: `nextjournal.markdown`
