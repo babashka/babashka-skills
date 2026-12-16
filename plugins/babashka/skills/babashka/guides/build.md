@@ -75,9 +75,14 @@ in the local Maven repository. Neither task needs a deployment dependency.
 
 ## Publish a library
 
-To offer `bb publish`, add `publish {:exec-fn build/deploy}` to `:tasks` in
-`bb.edn` and the `io.github.babashka/deps-deploy` coordinate from
-[SKILL.md](../SKILL.md) to `:deps`. Require `[babashka.deps-deploy :as dd]` in `build.clj`.
+By convention, we use `bb publish` to deploy a library to Clojars or other
+package managers.
+
+For Clojars, add `publish {:exec-fn build/deploy}` to `:tasks` in `bb.edn`
+and the `io.github.babashka/deps-deploy` coordinate from [SKILL.md](../SKILL.md)
+to `:deps`.
+
+Require `[babashka.deps-deploy :as dd]` in `build.clj`.
 When migrating from `slipset/deps-deploy`, replace
 `deps-deploy.deps-deploy/deploy` with `dd/deploy`.
 
