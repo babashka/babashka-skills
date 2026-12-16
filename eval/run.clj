@@ -63,8 +63,10 @@
   (let [dir (fs/file here "runs" (:label opts) (str (name id) "-" i))]
     (when-not (:regrade opts)
       (fs/delete-tree dir)
-      (fs/create-dirs dir)
-      (claude! opts c dir))
+      (let [work (fs/create-temp-dir {:prefix "bb-eval-"})]
+        (claude! opts c work)
+        (fs/copy-tree work dir)
+        (fs/delete-tree work)))
     (let [code (str/join "\n" (for [f (fs/glob dir "**.{clj,bb,edn}")] (slurp (str f))))]
       {:id id
        :i i
