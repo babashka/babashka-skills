@@ -17,9 +17,11 @@ From a shell:
 claude plugin install babashka --marketplace babashka/skills
 ```
 
-## Eval
+## Testing the skill
 
-Use `bb eval` to measure the skill. It runs each case in `eval/cases.edn` through `claude -p` in an empty directory and grades the script the agent writes. It needs a `claude` CLI that is logged in.
+Use `bb eval` to test a change to the skill before you publish it. It measures how often agents pick the library bb includes, with and without the skill. It does not evaluate your Clojure code.
+
+`bb eval` runs each case in `eval/cases.edn` through `claude -p` in an empty directory and grades the script the agent writes. It needs a `claude` CLI that is logged in.
 
 Compare a run without the skill to one with it:
 
