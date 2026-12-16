@@ -1,0 +1,22 @@
+[{:lib "babashka.ffi" :repo "babashka/ffi" :sha "ed83767193add2b15d8ef2237f902a7e04f4a615"
+  :files ["README.md" "doc/guide.md" "API.md"]}
+ {:lib "babashka.fs" :repo "babashka/fs" :sha "fd08fa58ce53921de2056bb6712e5db674c0041c"
+  :files ["API.md"]}
+ {:lib "babashka.process" :repo "babashka/process" :sha "06da760f8d397c4e45d53960237a3f3524e90952"
+  :files ["API.md"]}
+ {:lib "babashka.cli" :repo "babashka/cli" :sha "cc61f55b47bba44596869929827bbf758265c46e"
+  :files ["API.md"]}
+ {:lib "babashka.http-client" :repo "babashka/http-client" :sha "c8b6de03bf78248f45148056fb25ab808b5e4135"
+  :files ["API.md"]}
+ {:lib "babashka.sqlite" :repo "babashka/babashka.sqlite" :sha "54ec86f48144f88c5fe2722ea3a8737f28cc22e7"
+  :files ["README.md"] :coord "io.github.babashka/babashka.sqlite"}
+ {:lib "babashka.postgres" :repo "babashka/babashka.postgres" :sha "3df9ae5e83685355b5025d1bfe6cd8dd288ef4c2"
+  :files ["README.md"] :coord "io.github.babashka/babashka.postgres"}
+ {:lib "babashka.duckdb" :repo "babashka/babashka.duckdb" :sha "8ed8a6b9ac75ef4f27ed0ec7ca221a1c88c1e9ce"
+  :files ["README.md"] :coord "io.github.babashka/babashka.duckdb"}
+ {:lib "babashka.filewatcher" :repo "babashka/filewatcher" :sha "8353fe0f6f6715428eba4ac7d7cceb865dcd2840"
+  :files ["README.md"] :coord "io.github.babashka/filewatcher"}
+ {:lib "jsoup" :repo "babashka/babashka" :sha "1f733730160ea02688efb68fe4d256d84b67a1e3"
+  :packages ["org.jsoup"] :artifacts ["org.jsoup/jsoup"]}
+ {:lib "jline" :repo "babashka/babashka" :sha "1f733730160ea02688efb68fe4d256d84b67a1e3"
+  :packages ["org.jline"] :artifacts ["org.jline/jline-reader" "org.jline/jline-terminal"]}]
