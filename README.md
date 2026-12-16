@@ -17,6 +17,16 @@ From a shell:
 claude plugin install babashka --marketplace babashka/skills
 ```
 
+## Finding gaps in the skill
+
+Your own Claude Code sessions show what the skill still misses. With the skill installed, paste this prompt into Claude Code:
+
+```text
+With the babashka skill installed, scan my Claude Code sessions in ~/.claude/projects for babashka work. Find bb errors like "Unable to resolve classname", hand-written code for things bb includes, pods for things bb includes, and places where I corrected you about what bb can do. For each, say whether the babashka skill would have prevented it. For the ones it would not, propose one line for SKILL.md. Do not include transcript text in the proposals.
+```
+
+Open an issue with the proposed lines. Leave your transcripts out of it.
+
 ## Testing the skill
 
 Use `bb eval` to test a change to the skill before you publish it. It measures how often agents pick the library bb includes, with and without the skill. It does not evaluate your Clojure code.

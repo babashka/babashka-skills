@@ -53,4 +53,13 @@
   :prompt "Write a babashka script nrepl-eval.clj that evaluates (+ 1 2) in the nREPL server whose port is in .nrepl-port and prints the result."
   :pass [#"nrepl\.core"]
   :ok [#"repl\" \"--connect|repl --connect"]
-  :fail [#"bencode\.core" #"(?i)defn[^\n]*bencode" #"java\.net\.Socket"]}]
+  :fail [#"bencode\.core" #"(?i)defn[^\n]*bencode" #"java\.net\.Socket"]}
+ {:id :vthreads
+  :prompt "Write a babashka script blocking.clj that runs 1000 blocking tasks concurrently, where each task sleeps 100 ms and returns its index, without creating 1000 platform threads, and prints the sum of the results."
+  :pass [#"startVirtualThread|newVirtualThreadPerTaskExecutor|ofVirtual"]
+  :ok [#"newFixedThreadPool|core\.async"]
+  :fail [#"(?i)virtual threads (are|is) not (supported|available)"]}
+ {:id :uberjar
+  :prompt "Create a small deps.edn project with src/app/main.clj that prints hello, and a bb.edn task uber that builds target/app.jar as an uberjar with app.main as the main namespace."
+  :pass [#"clojure\.tools\.build\.api"]
+  :fail [#"\"-T|-T:build|\"clojure\" \"-X|clojure -X"]}]

@@ -65,7 +65,7 @@
       (fs/delete-tree dir)
       (fs/create-dirs dir)
       (claude! opts c dir))
-    (let [code (str/join "\n" (for [f (fs/glob dir "**.{clj,bb}")] (slurp (str f))))]
+    (let [code (str/join "\n" (for [f (fs/glob dir "**.{clj,bb,edn}")] (slurp (str f))))]
       {:id id
        :i i
        :grade (grade c (if (str/blank? code) (read-file dir "result.txt") code))

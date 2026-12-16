@@ -31,6 +31,8 @@ Built in, no dependency needed. Prefer these over hand-written code, shell tools
 - Calling C libraries: `babashka.ffi`. Guide and API: `references/babashka.ffi.md`
 - Terminal: `babashka.terminal`, JLine 4 (`org.jline.*`). Classes: `references/jline.md`. For terminal UI apps, use charm.clj below.
 - Async: `clojure.core.async`
+- Virtual threads: `Thread/startVirtualThread`, `java.util.concurrent.Executors/newVirtualThreadPerTaskExecutor`
+- Builds and dependency resolution: `clojure.tools.build.api`, `clojure.tools.deps`. A build.clj with jar, uber or install runs in bb without the Clojure CLI.
 - Logging: `taoensso.timbre`, `clojure.tools.logging`
 - Reading and rewriting Clojure code: `rewrite-clj.zip`, `edamame.core`
 - Tests: `clojure.test`, `clojure.test.check`
