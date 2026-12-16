@@ -37,8 +37,7 @@ Built in, no dependency needed. Prefer these over hand-written code, shell tools
 - Calling C libraries: `babashka.ffi`. Guide and API: `references/babashka.ffi.md`
 - Terminal: `babashka.terminal`, JLine 4 (`org.jline.*`). Classes: `references/jline.md`. For terminal UI apps, use charm.clj below.
 - Async: `clojure.core.async`
-- Builds and dependency resolution: `clojure.tools.build.api`, `clojure.tools.deps`. A build.clj with jar, uber or install runs in bb without the Clojure CLI. Call it from a bb task, not with `clojure -T:build`: put `"."` in `:paths` in bb.edn and write `uber {:requires ([build]) :task (build/uber nil)}`.
-  - For an executable uberjar, use `(:gen-class)` in the main namespace and call `b/compile-clj` before `b/uber`. This works from bb and requires Java.
+- Builds and dependency resolution: `clojure.tools.build.api`, `clojure.tools.deps`. Run `build.clj` directly in bb without the Clojure CLI. For jars, uberjars, installs and deployment, read [guides/build.md](guides/build.md).
 - Logging: `taoensso.timbre`, `clojure.tools.logging`
 - Reading and rewriting Clojure code: `rewrite-clj.zip`, `edamame.core`
 - Tests: `clojure.test`, `clojure.test.check`
@@ -49,6 +48,7 @@ Built in, no dependency needed. Prefer these over hand-written code, shell tools
 
 Dependencies:
 
+- Publishing jars to Clojars or Maven Central: `io.github.babashka/deps-deploy {:mvn/version "0.0.1"}` (namespace `babashka.deps-deploy`).
 - Databases and file watching: use these libraries built on babashka.ffi. They replace the older pods. Add the coordinate to `:deps` in bb.edn.
   - SQLite: `io.github.babashka/babashka.sqlite {:git/sha "54ec86f48144f88c5fe2722ea3a8737f28cc22e7"}`. Uses the SQLite library of the OS, nothing to install. Usage: `references/babashka.sqlite.md`
   - PostgreSQL: `io.github.babashka/babashka.postgres {:git/sha "3df9ae5e83685355b5025d1bfe6cd8dd288ef4c2"}`. Needs libpq. Usage: `references/babashka.postgres.md`
