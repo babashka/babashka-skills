@@ -21,10 +21,8 @@
       (str/split #"\s")
       first))
 
-(defn entry->edn [{:keys [lib repo sha] :as entry}]
-  (str "{:lib " (pr-str lib) " :repo " (pr-str repo) " :sha " (pr-str sha) "\n  "
-       (str/join " " (for [[k v] (dissoc entry :lib :repo :sha)] (str k " " (pr-str v))))
-       "}"))
+(defn entry->edn [entry]
+  (pr-str entry))
 
 (defn write-docs-edn [entries]
   (spit docs-file (str "[" (str/join "\n " (map entry->edn entries)) "]\n")))
@@ -89,23 +87,38 @@
     (class-reference entry)
     (file-reference entry)))
 
-(defn pin-shas [skill entries]
-  (reduce (fn [s {:keys [coord sha]}]
-            (let [re (re-pattern (str "(" (java.util.regex.Pattern/quote coord) " \\{:git/sha \")[0-9a-f]{40}"))]
-              (when-not (re-find re s)
-                (throw (ex-info (str coord " with a :git/sha is missing from SKILL.md") {:babashka/exit 1})))
-              (str/replace s re (str "$1" sha))))
-          skill
-          (filter :coord entries)))
+(defn pin [skill coord key value]
+  (let [re (re-pattern (str "(" (java.util.regex.Pattern/quote coord) " \\{" key " \")[^\"]+"))]
+    (when-not (re-find re skill)
+      (throw (ex-info (str coord " with " key " is missing from SKILL.md") {:babashka/exit 1})))
+    (str/replace skill re (str "$1" value))))
+
+(defn latest-version
+  "Returns the latest release of the Maven artifact mvn, from Clojars or Maven Central."
+  [mvn]
+  (let [[group artifact] (str/split mvn #"/")
+        path (str (str/replace group "." "/") "/" artifact "/maven-metadata.xml")]
+    (or (some (fn [repo]
+                (let [{:keys [status body]} (http/get (str repo path) {:throw false})]
+                  (when (= 200 status)
+                    (second (re-find #"<release>([^<]+)</release>" body)))))
+              ["https://repo.clojars.org/" "https://repo1.maven.org/maven2/"])
+        (throw (ex-info (str "No release found for " mvn) {:babashka/exit 1})))))
 
 (defn -main [& args]
   (let [opts (cli/parse-opts args {:spec spec})
         entries (cond->> (edn/read-string (slurp docs-file))
-                  (:bump opts) (mapv #(assoc % :sha (head-sha (:repo %)))))]
+                  (:bump opts) (mapv #(cond-> % (:repo %) (assoc :sha (head-sha (:repo %))))))
+        skill (cond-> (slurp skill-file)
+                true (as-> s (reduce (fn [s {:keys [coord sha]}] (pin s coord ":git/sha" sha))
+                                     s (filter #(and (:coord %) (:sha %)) entries)))
+                (:bump opts) (as-> s (reduce (fn [s {:keys [coord mvn]}] (pin s coord ":mvn/version" (latest-version mvn)))
+                                             s (filter :mvn entries))))]
     (when (:bump opts) (write-docs-edn entries))
     (fs/delete-tree references-dir)
     (fs/create-dirs references-dir)
-    (doseq [{:keys [lib] :as e} entries]
+    (doseq [{:keys [lib] :as e} entries
+            :when (or (:files e) (:packages e))]
       (spit (fs/file references-dir (str lib ".md")) (reference e))
       (println "Wrote" (str "references/" lib ".md")))
-    (spit skill-file (pin-shas (slurp skill-file) entries))))
+    (spit skill-file skill)))

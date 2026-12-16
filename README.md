@@ -42,13 +42,11 @@ Each run writes the answer, the Bash commands and the Skill calls of the agent t
 
 The `references/` directory of the skill holds library docs at the commits pinned in `docs.edn`. Run `bb sync-docs` to write them again. It also writes the pinned shas into `SKILL.md`.
 
-Pin the latest commit of every library first:
+Pin the latest commit of every library and the latest release of every Maven dependency in `SKILL.md` first:
 
 ```shell
 bb sync-docs --bump
 ```
-
-Update the Maven versions in `SKILL.md` by hand.
 
 ## License
 

@@ -37,6 +37,8 @@ Built in, no dependency needed. Prefer these over hand-written code, shell tools
 - Specs: `clojure.spec.alpha`
 - Other libraries: add them to `:deps` in bb.edn
 
+To see the versions of the libraries bb includes, run `bb print-deps`. Do not add a built-in library to `:deps`.
+
 Dependencies:
 
 - Databases and file watching: use these libraries built on babashka.ffi. They replace the older pods. Add the coordinate to `:deps` in bb.edn.
