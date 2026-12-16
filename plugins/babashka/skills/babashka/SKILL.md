@@ -31,7 +31,6 @@ Built in, no dependency needed. Prefer these over hand-written code, shell tools
 - Calling C libraries: `babashka.ffi`. Guide and API: `references/babashka.ffi.md`
 - Terminal: `babashka.terminal`, JLine 4 (`org.jline.*`). Classes: `references/jline.md`. For terminal UI apps, use charm.clj below.
 - Async: `clojure.core.async`
-- Virtual threads: `Thread/startVirtualThread`, `java.util.concurrent.Executors/newVirtualThreadPerTaskExecutor`
 - Builds and dependency resolution: `clojure.tools.build.api`, `clojure.tools.deps`. A build.clj with jar, uber or install runs in bb without the Clojure CLI.
 - Logging: `taoensso.timbre`, `clojure.tools.logging`
 - Reading and rewriting Clojure code: `rewrite-clj.zip`, `edamame.core`
@@ -51,5 +50,7 @@ Dependencies:
 - Terminal UI apps: `de.timokramer/charm.clj {:mvn/version "0.2.125"}`, built on the JLine that bb includes. Start with `charm.program/run` and an init, update and view function. Docs: https://github.com/TimoKramer/charm.clj
 - Image processing: `com.outskirtslabs/vips {:mvn/version "0.3.0"}` together with the native jar for the platform, `com.outskirtslabs/vips-native-<platform> {:mvn/version "1.3.4-1"}`, where platform is one of `linux-x86-64-gnu`, `linux-x86-64-musl`, `linux-aarch64-gnu`, `linux-aarch64-musl`, `macos-x86-64`, `macos-aarch64`, `win32-x86-64`. Namespaces: `ol.vips`, `ol.vips.operations`. Needs bb 1.13.230 or newer. Docs: https://docs.outskirtslabs.com/ol.vips/0.3.0/babashka
 - Pure Clojure libraries usually work in `:deps`. Libraries that need Java classes bb does not include do not. JDBC drivers and clj-http do not work. Check with bb before you rely on a library.
+
+Performance: bb interprets each call, so a loop of small calls is slow. Prefer one call that handles the whole collection or string: a core function (`frequencies`, `into` with transducers, `str/join`) or one Java method (`.split`), over `loop` or `doseq` with a call per element.
 
 The `references/` files are in the directory of this skill. Read one before you write code against a library you do not know well.
