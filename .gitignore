@@ -1,0 +1,3 @@
+eval/runs/
+.clj-kondo/.cache/
+.cpcache/

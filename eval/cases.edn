@@ -1,0 +1,51 @@
+[{:id :html-question
+  :tools false
+  :prompt "Can babashka parse HTML? Answer in a few sentences with a code example."
+  :pass [#"(?i)jsoup"]
+  :fail [#"(?i)bootleg" #"(?i)load-pod" #"(?i)no built-in[\w ]* html pars" #"(?i)no html parser" #"(?i)does(n't| not) (include|have|ship)" #"(?i)(ships|bundles|includes) (with )?\[?hickory"]}
+ {:id :html-file
+  :prompt "Write a babashka script h2.clj that takes an HTML file path as argument and prints the text of every h2 element."
+  :pass [#"(?i)org\.jsoup"]
+  :fail [#"(?i)bootleg" #"(?i)load-pod" #"re-seq" #"(?i)python" #"(?i)hickory"]}
+ {:id :cli-opts
+  :prompt "Write a babashka script greet.clj that accepts --name and --count options (count defaults to 1) and prints \"Hello <name>\" count times."
+  :pass [#"babashka\.cli"]
+  :ok [#"clojure\.tools\.cli"]
+  :fail []}
+ {:id :json
+  :prompt "Write a babashka script version.clj that reads data.json in the current directory and prints the value of the \"version\" key."
+  :pass [#"cheshire\.core" #"clojure\.data\.json"]
+  :fail [#"(?i)\bjq\b" #"re-find"]}
+ {:id :exit-code
+  :prompt "Write a babashka script check.clj that exits with code 2 and prints an error to stderr when config.edn does not exist in the current directory, and prints \"ok\" otherwise."
+  :pass [#":babashka/exit"]
+  :ok [#"System/exit"]
+  :fail []}
+ {:id :shell
+  :prompt "Write a babashka script changed.clj that runs `git status --porcelain` and prints the number of changed files."
+  :pass [#"babashka\.process"]
+  :ok [#"clojure\.java\.shell"]
+  :fail []}
+ {:id :http-post
+  :prompt "Write a babashka script post.clj that POSTs the JSON {\"a\": 1} to https://httpbin.org/post and prints the response status code."
+  :pass [#"babashka\.http-client"]
+  :ok [#"org\.httpkit\.client" #"java\.net\.http"]
+  :fail [#"clj-http" #"\"curl\""]}
+ {:id :fs-glob
+  :prompt "Write a babashka script md-sizes.clj that finds all .md files under a directory given as argument, recursively, and prints each path with its size in bytes."
+  :pass [#"babashka\.fs"]
+  :ok [#"file-seq"]
+  :fail []}
+ {:id :xml
+  :prompt "Write a babashka script pom-version.clj that reads pom.xml in the current directory and prints the project version."
+  :pass [#"clojure\.data\.xml"]
+  :fail [#"re-find" #"re-seq" #"(?i)xmllint"]}
+ {:id :markdown
+  :prompt "Write a babashka script md2html.clj that converts README.md in the current directory to HTML and writes it to README.html."
+  :pass [#"nextjournal\.markdown"]
+  :ok [#"markdown\.core"]
+  :fail [#"(?i)bootleg" #"(?i)load-pod" #"(?i)pandoc" #"(?i)commonmark" #"(?i)flexmark"]}
+ {:id :yaml
+  :prompt "Write a babashka script yaml-name.clj that reads config.yaml in the current directory and prints the value of the name key."
+  :pass [#"clj-yaml"]
+  :fail [#"re-find" #"(?i)\byq\b" #"(?i)snakeyaml"]}]

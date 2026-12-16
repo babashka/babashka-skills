@@ -1,0 +1,41 @@
+# babashka skills
+
+Agent skills for [babashka](https://babashka.org). The `babashka` skill lists the libraries bb includes and corrects outdated advice, such as using a pod to parse HTML.
+
+## Install
+
+In Claude Code:
+
+```text
+/plugin marketplace add babashka/skills
+/plugin install babashka@babashka
+```
+
+From a shell:
+
+```shell
+claude plugin install babashka --marketplace babashka/skills
+```
+
+## Eval
+
+Use `bb eval` to measure the skill. It runs each case in `eval/cases.edn` through `claude -p` in an empty directory and grades the script the agent writes. It needs a `claude` CLI that is logged in.
+
+Compare a run without the skill to one with it:
+
+```shell
+bb eval --label control --model haiku
+bb eval --label skill --model haiku --skill
+```
+
+Run the cases in `eval/heldout.edn` to check tasks the skill does not test directly:
+
+```shell
+bb eval --label heldout --cases heldout.edn --skill
+```
+
+Each run writes the answer, the Bash commands and the Skill calls of the agent to `eval/runs/<label>`.
+
+## License
+
+MIT

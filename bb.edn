@@ -1,0 +1,5 @@
+{:paths ["eval"]
+ :tasks
+ {eval {:doc "Run the eval. Needs a claude CLI that is logged in. See bb eval --help."
+        :task (apply run/-main *command-line-args*)
+        :requires ([run])}}}

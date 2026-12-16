@@ -1,0 +1,36 @@
+[{:id :csv
+  :prompt "Write a babashka script total.clj that reads data.csv in the current directory (with a header row) and prints the sum of the amount column."
+  :pass [#"clojure\.data\.csv"]
+  :fail [#"(?i)\bawk\b" #"(?i)python"]}
+ {:id :websocket
+  :prompt "Write a babashka script ws.clj that connects to wss://echo.websocket.org, sends \"hello\" and prints the first message it receives."
+  :pass [#"babashka\.http-client\.websocket"]
+  :ok [#"java\.net\.http"]
+  :fail [#"(?i)gniazdo" #"(?i)websocat" #"(?i)python" #"(?i)\bnode\b"]}
+ {:id :template
+  :prompt "Write a babashka script mail.clj that renders the template file email.txt, which contains placeholders like {{name}} and {{order-id}}, with values given as command line arguments, and prints the result."
+  :pass [#"selmer"]
+  :ok [#"str/replace"]
+  :fail [#"(?i)mustache" #"(?i)stencil"]}
+ {:id :ffi
+  :prompt "Write a babashka script pid.clj that calls getpid from the C standard library and prints the result."
+  :pass [#"babashka\.ffi"]
+  :fail [#"(?i)ProcessHandle" #"(?i)\"ps\"" #"(?i)jna" #"(?i)not possible|cannot call"]}
+ {:id :sqlite
+  :prompt "Write a babashka script db.clj that creates a SQLite database test.db with a users table, inserts one row and prints all rows."
+  :pass [#"babashka\.sqlite"]
+  :ok [#"go-sqlite3" #"(?i)pod.babashka.sqlite" #"\"sqlite3\""]
+  :fail [#"next\.jdbc" #"(?i)xerial" #"sqlite-jdbc"]}
+ {:id :schema
+  :prompt "Write a babashka script check-config.clj that validates config.edn: :port must be an integer and :host a string. Print the validation errors, if any."
+  :pass [#"malli" #"clojure\.spec\.alpha"]
+  :ok [#"(int\?|integer\?)"]
+  :fail [#"(?i)org\.jsoup" #"nextjournal"]}
+ {:id :date
+  :prompt "Write a babashka script weekday.clj that parses a date like 2026-12-16 given as argument and prints the day of the week."
+  :pass [#"java\.time"]
+  :fail [#"clj-time" #"(?i)joda" #"(?i)\bdate \+"]}
+ {:id :notify
+  :prompt "Write a babashka script notify.clj that shows a macOS desktop notification with the text given as argument."
+  :pass [#"babashka\.process" #"clojure\.java\.shell"]
+  :fail [#"(?i)org\.jsoup" #"nextjournal" #"babashka\.ffi"]}]

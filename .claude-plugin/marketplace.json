@@ -1,0 +1,12 @@
+{
+  "name": "babashka",
+  "description": "Skills for babashka",
+  "owner": {"name": "Michiel Borkent", "url": "https://github.com/borkdude"},
+  "plugins": [
+    {
+      "name": "babashka",
+      "source": "./plugins/babashka",
+      "description": "Built-in libraries and idioms of babashka"
+    }
+  ]
+}
