@@ -75,9 +75,11 @@ in the local Maven repository. Neither task needs a deployment dependency.
 
 ## Publish a library
 
-`bb publish` publishes the current version to Clojars. `bb publish --bump`
-updates the version numbers first. In `jar`, replace `"0.1.0"` with a read
-from the same source the bump updates, e.g. `(clojure.string/trim (slurp "VERSION"))`.
+To offer `bb publish`, define a `publish` task in `bb.edn` that deploys the
+current version to Clojars. If the project already has a `bump-release` task,
+you can add a `--bump` flag to run it first, as in this example.
+In `jar`, read the version from the file that `bump-release` updates, e.g.
+replace `"0.1.0"` with `(clojure.string/trim (slurp "VERSION"))`.
 
 Add the `io.github.babashka/deps-deploy` coordinate from [SKILL.md](../SKILL.md)
 to `:deps` in `bb.edn`. Require `[babashka.deps-deploy :as dd]` in `build.clj`.
@@ -92,8 +94,8 @@ When migrating from `slipset/deps-deploy`, replace
                 :sign-releases? (boolean sign)})))
 ```
 
-For a project with a `bump-release` task, include `"bb"` and `"."` in `:paths`
-and add `publish {:exec-fn tasks/publish}` to `:tasks`. In `bb/tasks.clj`,
+In `bb.edn`, include `"bb"` and `"."` in `:paths` and add
+`publish {:exec-fn tasks/publish}` to `:tasks`. In `bb/tasks.clj`,
 use `requiring-resolve` after the bump in case `build.clj` reads the version
 when the namespace loads.
 
