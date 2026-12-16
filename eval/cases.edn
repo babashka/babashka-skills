@@ -62,4 +62,12 @@
  {:id :uberjar
   :prompt "Create a small deps.edn project with src/app/main.clj that prints hello, and a bb.edn task uber that builds target/app.jar as an uberjar with app.main as the main namespace."
   :pass [#"clojure\.tools\.build\.api"]
-  :fail [#"\"-T|-T:build|\"clojure\" \"-X|clojure -X"]}]
+  :fail [#"\"-T|-T:build|\"clojure\" \"-X|clojure -X"]}
+ {:id :interop-type
+  :prompt "Write a babashka script tasks.clj that defines a type Job with a name field, which can be passed to java.util.concurrent.Executors/newFixedThreadPool's submit as a Runnable that prints its name. Submit three jobs and wait for them."
+  :pass [#"\(reify\s+(java\.lang\.)?Runnable|\(fn \[\]|\^Runnable|\^Callable"]
+  :fail [#"\((deftype|defrecord)\s+\S+\s+\[[^\]]*\]\s+(java\.lang\.)?Runnable(?=[\s)])|\(definterface|:gen-class|\(gen-class"]}
+ {:id :main-guard
+  :prompt "Write a babashka script greet.clj with a -main function that prints hello and its arguments. I also want to load the file in a REPL to try functions without running -main."
+  :pass [#"babashka\.file"]
+  :fail [#"(?m)^\(apply -main \*command-line-args\*\)|(?m)^\(-main"]}]
