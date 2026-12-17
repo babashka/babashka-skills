@@ -1,6 +1,6 @@
 [{:lib "babashka.ffi", :repo "babashka/ffi", :sha "ed83767193add2b15d8ef2237f902a7e04f4a615", :files ["README.md" "doc/guide.md" "API.md"]}
  {:lib "babashka.fs", :repo "babashka/fs", :sha "fd08fa58ce53921de2056bb6712e5db674c0041c", :files ["API.md"]}
- {:lib "babashka.process", :repo "babashka/process", :sha "06da760f8d397c4e45d53960237a3f3524e90952", :files ["API.md"]}
+ {:lib "babashka.process", :repo "babashka/process", :sha "ec3ce393048068c6c95c140b153976e5a95bd827", :files ["API.md"]}
  {:lib "babashka.cli", :repo "babashka/cli", :sha "cc61f55b47bba44596869929827bbf758265c46e", :files ["API.md"]}
  {:lib "babashka.http-client", :repo "babashka/http-client", :sha "c8b6de03bf78248f45148056fb25ab808b5e4135", :files ["API.md"]}
  {:lib "babashka.sqlite", :repo "babashka/babashka.sqlite", :sha "54ec86f48144f88c5fe2722ea3a8737f28cc22e7", :files ["README.md"], :coord "io.github.babashka/babashka.sqlite"}

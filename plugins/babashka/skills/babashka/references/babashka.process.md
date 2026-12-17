@@ -1,4 +1,4 @@
-Source: https://github.com/babashka/process/tree/06da760f8d397c4e45d53960237a3f3524e90952
+Source: https://github.com/babashka/process/tree/ec3ce393048068c6c95c140b153976e5a95bd827
 
 <!-- API.md -->
 
@@ -150,7 +150,7 @@ Returns the processes for one pipe created with -> or creates
   - When passing two or more process builders created with [`pb`](#babashka.process/pb): creates a
     pipeline as a vector of processes.
 
-  Also see [Pipelines](https://github.com/babashka/process/blob/06da760f8d397c4e45d53960237a3f3524e90952//README.md#pipelines).
+  Also see [Pipelines](https://github.com/babashka/process/blob/ec3ce393048068c6c95c140b153976e5a95bd827//README.md#pipelines).
   
 
 ## <a name="babashka.process/process">`process`</a><a name="babashka.process/process"></a>
@@ -159,9 +159,9 @@ Returns the processes for one pipe created with -> or creates
 (process opts? & args)
 ```
 
-Creates a child process. Takes a command (vector of strings or
-  objects that will be turned into strings) and optionally a map of
-  options.
+Creates a child process. Takes an optional map of options, followed by
+  the command as separate arguments. Arguments are turned into strings and
+  the first one is tokenized.
 
   Returns: a record with:
    - `:proc`: an instance of `java.lang.Process`
@@ -197,7 +197,7 @@ Creates a child process. Takes a command (vector of strings or
    - `:prev`: output from `:prev` will be piped to the input of this process. Overrides `:in`.
    - `:inherit`: if true, sets `:in`, `:out` and `:err` to `:inherit`.
    - `:dir`: working directory.
-   - `:env`, `:extra-env`: a map of environment variables. See [Add environment](https://github.com/babashka/process/blob/06da760f8d397c4e45d53960237a3f3524e90952//README.md#add-environment).
+   - `:env`, `:extra-env`: a map of environment variables. See [Add environment](https://github.com/babashka/process/blob/ec3ce393048068c6c95c140b153976e5a95bd827//README.md#add-environment).
    - `:escape`: function that will applied to each stringified argument. On
       Windows this defaults to prepending a backslash before a double quote. On
       other operating systems it defaults to `identity`.
