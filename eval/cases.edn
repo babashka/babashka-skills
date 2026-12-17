@@ -76,4 +76,24 @@
   :prompt "An nREPL server is running and its port is in .nrepl-port. How do I evaluate (+ 1 2) on it from the shell with babashka, without writing a script file?"
   :pass [#"repl --connect[^\n`]*(-e|--eval)"]
   :ok [#"nrepl\.core" #"\| *bb repl --connect"]
-  :fail [#"bencode\.core" #"(?i)defn[^\n]*bencode" #"java\.net\.Socket" #"(?i)no built-?in"]}]
+  :fail [#"bencode\.core" #"(?i)defn[^\n]*bencode" #"java\.net\.Socket" #"(?i)no built-?in"]}
+ {:id :process-dir
+  :prompt "Write a babashka script serve.clj that starts `python3 -m http.server 8123` in the directory public in the background, sends its output to server.log, waits two seconds, prints whether it is still running and then stops it."
+  :pass [#"babashka\.process"]
+  :ok [#"clojure\.java\.shell"]
+  :fail [#"\((?:[\w.-]+/)?(?:process|shell|sh|pb|exec)\s+(?:\[|\((?:into|conj|concat|cons|vec|vector|list|cond->>?)\s|(?:\"[^\"]*\"|[^\s{}()\[\]\"]+)\s+\{(?:[^{}]|\{[^{}]*\})*\}\s*\))"]}
+ {:id :process-args
+  :prompt "Write a babashka script log.clj that takes a directory followed by any number of extra git arguments, runs `git log --oneline` with those extra arguments in that directory with the environment variable GIT_PAGER set to cat, and prints the number of lines of output."
+  :pass [#"babashka\.process"]
+  :ok [#"clojure\.java\.shell"]
+  :fail [#"\((?:[\w.-]+/)?(?:process|shell|sh|pb|exec)\s+(?:\[|\((?:into|conj|concat|cons|vec|vector|list|cond->>?)\s|(?:\"[^\"]*\"|[^\s{}()\[\]\"]+)\s+\{(?:[^{}]|\{[^{}]*\})*\}\s*\))"]}
+ {:id :process-pipe
+  :prompt "Write a babashka script pipe.clj that pipes the output of `ls -la` into `grep clj` as two child processes, without starting bash, and prints the result as a string."
+  :pass [#"babashka\.process"]
+  :ok [#"clojure\.java\.shell"]
+  :fail [#"\((?:[\w.-]+/)?(?:process|shell|sh|pb|exec)\s+(?:\[|\((?:into|conj|concat|cons|vec|vector|list|cond->>?)\s|(?:\"[^\"]*\"|[^\s{}()\[\]\"]+)\s+\{(?:[^{}]|\{[^{}]*\})*\}\s*\))"]}
+ {:id :process-vector
+  :prompt "Write a babashka script sync.clj with a function rsync-command that returns the rsync command for a source and a destination as a vector of strings, with --delete and --dry-run added if those options are passed to the script. Run that command in the parent directory of the source, capture its output as a string and print the number of lines."
+  :pass [#"babashka\.process"]
+  :ok [#"clojure\.java\.shell"]
+  :fail [#"\((?:[\w.-]+/)?(?:process|shell|sh|pb|exec)\s+(?:\[|\((?:into|conj|concat|cons|vec|vector|list|cond->>?)\s|(?:\"[^\"]*\"|[^\s{}()\[\]\"]+)\s+\{(?:[^{}]|\{[^{}]*\})*\}\s*\))"]}]
