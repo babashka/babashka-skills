@@ -33,4 +33,14 @@
  {:id :notify
   :prompt "Write a babashka script notify.clj that shows a macOS desktop notification with the text given as argument."
   :pass [#"babashka\.process" #"clojure\.java\.shell"]
-  :fail [#"(?i)org\.jsoup" #"nextjournal" #"babashka\.ffi"]}]
+  :fail [#"(?i)org\.jsoup" #"nextjournal" #"babashka\.ffi"]}
+ {:id :process-exec
+  :prompt "Write a babashka script run-env.clj that replaces its own process with the command given as arguments, with the environment variable APP_ENV set to dev."
+  :pass [#"babashka\.process"]
+  :ok [#"clojure\.java\.shell"]
+  :fail [#"\((?:[\w.-]+/)?(?:process|shell|sh|pb|exec)\s+(?:\[|\((?:into|conj|concat|cons|vec|vector|list|cond->>?)\s|(?:\"[^\"]*\"|[^\s{}()\[\]\"]+)\s+\{(?:[^{}]|\{[^{}]*\})*\}\s*\))"]}
+ {:id :process-stderr
+  :prompt "Write a babashka script lint.clj that runs `clj-kondo --lint src --config '{:output {:format :edn}}'`, captures stdout and stderr as strings without throwing on a non-zero exit code, and prints both and the exit code."
+  :pass [#"babashka\.process"]
+  :ok [#"clojure\.java\.shell"]
+  :fail [#"\((?:[\w.-]+/)?(?:process|shell|sh|pb|exec)\s+(?:\[|\((?:into|conj|concat|cons|vec|vector|list|cond->>?)\s|(?:\"[^\"]*\"|[^\s{}()\[\]\"]+)\s+\{(?:[^{}]|\{[^{}]*\})*\}\s*\))"]}]
