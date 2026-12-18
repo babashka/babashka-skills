@@ -14,7 +14,8 @@
   :fail []}
  {:id :json
   :prompt "Write a babashka script version.clj that reads data.json in the current directory and prints the value of the \"version\" key."
-  :pass [#"cheshire\.core" #"clojure\.data\.json"]
+  :pass [#"clojure\.data\.json"]
+  :ok [#"cheshire\.core"]
   :fail [#"(?i)\bjq\b" #"re-find"]}
  {:id :exit-code
   :prompt "Write a babashka script check.clj that exits with code 2 and prints an error to stderr when config.edn does not exist in the current directory, and prints \"ok\" otherwise."
@@ -96,4 +97,25 @@
   :prompt "Write a babashka script sync.clj with a function rsync-command that returns the rsync command for a source and a destination as a vector of strings, with --delete and --dry-run added if those options are passed to the script. Run that command in the parent directory of the source, capture its output as a string and print the number of lines."
   :pass [#"babashka\.process"]
   :ok [#"clojure\.java\.shell"]
-  :fail [#"\((?:[\w.-]+/)?(?:process|shell|sh|pb|exec)\s+(?:\[|\((?:into|conj|concat|cons|vec|vector|list|cond->>?)\s|(?:\"[^\"]*\"|[^\s{}()\[\]\"]+)\s+\{(?:[^{}]|\{[^{}]*\})*\}\s*\))"]}]
+  :fail [#"\((?:[\w.-]+/)?(?:process|shell|sh|pb|exec)\s+(?:\[|\((?:into|conj|concat|cons|vec|vector|list|cond->>?)\s|(?:\"[^\"]*\"|[^\s{}()\[\]\"]+)\s+\{(?:[^{}]|\{[^{}]*\})*\}\s*\))"]}
+ {:id :json-write
+  :prompt "Write a babashka script export.clj that reads users.edn in the current directory, a vector of maps with :name and :homepage, and writes them to users.json, pretty-printed so a person can read it."
+  :pass [#"clojure\.data\.json"]
+  :ok [#"cheshire\.core"]
+  :fail []}
+ {:id :json-compact
+  :prompt "Write a babashka script tojson.clj that reads data.edn in the current directory and writes it as JSON to public/data.json, which a web app loads."
+  :pass [#"clojure\.data\.json"]
+  :ok [#"cheshire\.core"]
+  :fail [#":indent\s+true|:pretty\s+true|pprint"]}
+ {:id :json-lines
+  :prompt "Write a babashka script log-event.clj that appends one JSON object per line to events.jsonl, with the event name from the first argument and the current time in epoch milliseconds."
+  :pass [#"clojure\.data\.json"]
+  :ok [#"cheshire\.core"]
+  :fail [#":indent\s+true|:pretty\s+true|pprint"]}
+ {:id :json-project
+  :files {"deps.edn" "{:deps {cheshire/cheshire {:mvn/version \"6.2.1\"}}}\n"}
+  :prompt "Add a babashka script version.clj to this project that reads package.json in the current directory and prints the value of the version key."
+  :pass [#"cheshire\.core"]
+  :ok [#"clojure\.data\.json"]
+  :fail []}]

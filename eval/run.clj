@@ -64,10 +64,17 @@
     (when-not (:regrade opts)
       (fs/delete-tree dir)
       (let [work (fs/create-temp-dir {:prefix "bb-eval-"})]
+        (doseq [[path content] (:files c)
+                :let [f (fs/file work path)]]
+          (fs/create-dirs (fs/parent f))
+          (spit f content))
         (claude! opts c work)
         (fs/copy-tree work dir)
         (fs/delete-tree work)))
-    (let [code (str/join "\n" (for [f (fs/glob dir "**.{clj,bb,edn}")] (slurp (str f))))]
+    (let [code (str/join "\n" (for [f (fs/glob dir "**.{clj,bb,edn}")
+                                    :let [content (slurp (str f))]
+                                    :when (not= content (get (:files c) (str (fs/relativize dir f))))]
+                                content))]
       {:id id
        :i i
        :grade (grade c (if (str/blank? code) (read-file dir "result.txt") code))
