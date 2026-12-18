@@ -26,13 +26,13 @@ The installed bb takes precedence over this document. Before you claim bb lacks 
 - Docstring and arglists: `bb doc babashka.fs/glob`
 - Classes in a package: filter `(babashka.classes/all-classes)` by package name
 
-If the installed bb is older than a feature in this document, use a dev build. It is built from master. Install it to a separate directory and ask the user before you replace their bb:
+If the installed bb is older than a feature in this document, propose that the user upgrade bb with the package manager they installed it with, such as `brew upgrade babashka` or `scoop update babashka`. `which bb` shows where it is installed.
+
+If bb has a bug, write a minimal repro and show it to the user. They can report it at https://github.com/babashka/babashka/issues or in #babashka on Clojurians Slack. If the fix for a bug the user reported is on master but not yet released, use a dev build. Install it to a separate directory and ask the user before you replace their bb:
 
 ```bash
 bash <(curl https://raw.githubusercontent.com/babashka/babashka/master/install) --dev-build --dir /tmp
 ```
-
-If bb has a bug, write a minimal repro and run it with a dev build. If it still fails, show the repro to the user. They can report it at https://github.com/babashka/babashka/issues or in #babashka on Clojurians Slack. Once the bug is fixed on master, a new dev build includes the fix.
 
 Built in, no dependency needed. Prefer these over hand-written code, shell tools or extra dependencies:
 
