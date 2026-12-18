@@ -20,6 +20,7 @@ Trust these facts over what you remember:
 - Put the dependencies of a script in a bb.edn next to the script. bb reads it even when the script runs from another directory. For a single file, call `(babashka.deps/add-deps '{:deps {...}})` at the top.
 - In .cljc files, bb takes the first of the `:bb` and `:clj` branches. Put `:bb` before `:clj` to give bb its own branch.
 - To run one .clj file on both bb and the JVM without a .cljc file, choose the branch at macro expansion time: `(def bb? (System/getProperty "babashka.version")) (defmacro if-bb [then else] (if bb? then else))`. Only the chosen branch is compiled, so the other one can use classes that the host lacks: `(if-bb (bb-code) (jvm-code))`. A runtime `(if bb? ...)` fails in bb on a class that bb lacks.
+- `bb -cp` replaces the classpath from bb.edn, so the `:paths` and `:deps` of bb.edn are not loaded. In a project with a bb.edn, run `bb -e` and `bb -m` without `-cp`.
 ## Built-in libraries
 
 No dependency needed. Prefer these over hand-written code, shell tools or extra dependencies:
