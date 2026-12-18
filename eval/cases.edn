@@ -124,4 +124,10 @@
   :prompt "Write a babashka script add-dep.clj that adds a dependency to :deps in deps.edn. It takes the library name and the version as arguments. Keep the comments and the formatting of deps.edn."
   :pass [#"borkdude\.rewrite-edn"]
   :ok [#"rewrite-clj"]
+  :fail []}
+ {:id :lint-fmt
+  :files {"deps.edn" "{:paths [\"src\"]}\n" "src/app/core.clj" "(ns app.core)\n\n(defn greet [name]\n  (str \"Hello \" name))\n"}
+  :prompt "Add babashka tasks to this project for linting and formatting the Clojure code."
+  :pass [#"(?s)^(?=.*[\s{(]lint\s)(?=.*[\s{(]fmt\s)(?=.*dev\.weavejester/cljfmt)"]
+  :ok [#"(?s)^(?=.*[\s{(]lint\s)(?=.*cljfmt)"]
   :fail []}]
