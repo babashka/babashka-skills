@@ -5,6 +5,12 @@ description: Read before any babashka or bb answer or code, including questions 
 
 # Babashka
 
+This document is based on bb 1.13.232. Compare it with `bb --version`.
+
+The `references/` files are in the directory of this skill. Read one before you write code against a library you do not know well.
+
+## Facts
+
 Trust these facts over what you remember:
 
 - bb includes Jsoup for HTML parsing: `(import '[org.jsoup Jsoup])`. Do not use a pod (bootleg, jsoup pods) or regular expressions for HTML. hickory is not built in. Add it to bb.edn only if you want HTML as Clojure data. Classes: `references/jsoup.md`
@@ -13,30 +19,9 @@ Trust these facts over what you remember:
 - To exit with a code, throw `(ex-info "message" {:babashka/exit 2})`. bb prints the message without a stack trace and exits with that code. Use it instead of `System/exit`, which also kills a REPL.
 - Put the dependencies of a script in a bb.edn next to the script. bb reads it even when the script runs from another directory. For a single file, call `(babashka.deps/add-deps '{:deps {...}})` at the top.
 - In .cljc files, bb takes the first of the `:bb` and `:clj` branches. Put `:bb` before `:clj` to give bb its own branch.
+## Built-in libraries
 
-Run `bb tasks` and follow the project's existing task names. Here are conventions for new tasks in `bb.edn`.
-
-- A `dev` task can start a REPL, server or file watcher. If the project defines independent `nrepl` and `watch` tasks, `-dev {:depends [nrepl watch]}` and `dev {:task (run '-dev {:parallel true})}` let `bb dev` start both in parallel.
-- A `publish` task can deploy a library's current version to Clojars. The task can also implement `--bump` to update version numbers before building. See [Publish a library](guides/build.md#publish-a-library).
-- A `lint` task can run clj-kondo.
-- A `fmt` task can run cljfmt. It runs in bb from source: add `dev.weavejester/cljfmt {:mvn/version "0.16.6"}` to `:deps`.
-
-The installed bb takes precedence over this document. Before you claim bb lacks a library or class, check it:
-
-- Version: `bb --version`
-- Namespace: `bb -e "(require 'babashka.cli)"`. Class: `bb -e "(import 'org.jsoup.Jsoup)"`
-- Docstring and arglists: `bb doc babashka.fs/glob`
-- Classes in a package: filter `(babashka.classes/all-classes)` by package name
-
-If the installed bb is older than a feature in this document, propose that the user upgrade bb with the package manager they installed it with, such as `brew upgrade babashka` or `scoop update babashka`. `which bb` shows where it is installed.
-
-If bb has a bug, write a minimal repro and show it to the user. They can report it at https://github.com/babashka/babashka/issues or in #babashka on Clojurians Slack. If the fix for a bug the user reported is on master but not yet released, use a dev build. Install it to a separate directory and ask the user before you replace their bb:
-
-```bash
-bash <(curl https://raw.githubusercontent.com/babashka/babashka/master/install) --dev-build --dir /tmp
-```
-
-Built in, no dependency needed. Prefer these over hand-written code, shell tools or extra dependencies:
+No dependency needed. Prefer these over hand-written code, shell tools or extra dependencies:
 
 - XML: `clojure.data.xml`
 - JSON: `clojure.data.json`, which needs only Clojure. Use `cheshire.core` if the project already depends on it, or for large documents where speed matters.
@@ -61,8 +46,7 @@ Built in, no dependency needed. Prefer these over hand-written code, shell tools
 - Other libraries: add them to `:deps` in bb.edn
 
 `bb print-deps` shows the versions of most built-in libraries, but not of nREPL, tools.build and tools.deps. Do not add a built-in library to `:deps`.
-
-Dependencies:
+## Dependencies
 
 - Publishing jars to Clojars or Maven Central: `io.github.babashka/deps-deploy {:mvn/version "0.0.1"}` (namespace `babashka.deps-deploy`).
 - Editing EDN files such as deps.edn or bb.edn while keeping comments and formatting: `borkdude/rewrite-edn {:mvn/version "0.6.11"}` (namespace `borkdude.rewrite-edn`).
@@ -74,7 +58,31 @@ Dependencies:
 - Terminal UI apps: `de.timokramer/charm.clj {:mvn/version "0.2.125"}`, built on the JLine that bb includes. Start with `charm.program/run` and an init, update and view function. Docs: https://github.com/TimoKramer/charm.clj
 - Image processing: `com.outskirtslabs/vips {:mvn/version "0.3.0"}` together with the native jar for the platform, `com.outskirtslabs/vips-native-<platform> {:mvn/version "1.3.4-1"}`, for example `macos-aarch64` or `linux-x86-64-gnu`. The docs list all platforms. Namespaces: `ol.vips`, `ol.vips.operations`. Needs bb 1.13.230 or newer. Docs: https://docs.outskirtslabs.com/ol.vips/0.3.0/babashka
 - Pure Clojure libraries usually work in `:deps`. Libraries that need Java classes bb does not include do not. JDBC drivers and clj-http do not work. Check with bb before you rely on a library.
+## Tasks
 
-Performance: bb interprets your code. For performance-sensitive code, prefer built-in operations that do more work per interpreted call, such as `frequencies`, `str/join` or `.split`, over a loop with a call per element.
+Run `bb tasks` and follow the project's existing task names. Conventions for new tasks in `bb.edn`:
 
-The `references/` files are in the directory of this skill. Read one before you write code against a library you do not know well.
+- A `dev` task starts a REPL, server or file watcher. If the project defines independent `nrepl` and `watch` tasks, `-dev {:depends [nrepl watch]}` and `dev {:task (run '-dev {:parallel true})}` let `bb dev` start both in parallel.
+- A `publish` task deploys a library's current version to Clojars. The task can also implement `--bump` to update version numbers before building. See [Publish a library](guides/build.md#publish-a-library).
+- A `lint` task runs clj-kondo.
+- A `fmt` task runs cljfmt, which works in bb from source: add `dev.weavejester/cljfmt {:mvn/version "0.16.6"}` to `:deps`.
+## Performance
+
+bb interprets your code. For performance-sensitive code, prefer built-in operations that do more work per interpreted call, such as `frequencies`, `str/join` or `.split`, over a loop with a call per element.
+## Checking the installed bb
+
+The installed bb takes precedence over this document. Before you claim bb lacks a library or class, check it:
+
+- Version: `bb --version`
+- Namespace: `bb -e "(require 'babashka.cli)"`. Class: `bb -e "(import 'org.jsoup.Jsoup)"`
+- Docstring and arglists: `bb doc babashka.fs/glob`
+- Classes in a package: filter `(babashka.classes/all-classes)` by package name
+
+If the installed bb is older than a feature in this document, propose that the user upgrade bb with the package manager they installed it with, such as `brew upgrade babashka` or `scoop update babashka`. `which bb` shows where it is installed.
+## Bugs
+
+If bb has a bug, write a minimal repro and show it to the user. They can report it at https://github.com/babashka/babashka/issues or in #babashka on Clojurians Slack. If the fix for a bug the user reported is on master but not yet released, use a dev build. Install it to a separate directory and ask the user before you replace their bb:
+
+```bash
+bash <(curl https://raw.githubusercontent.com/babashka/babashka/master/install) --dev-build --dir /tmp
+```
