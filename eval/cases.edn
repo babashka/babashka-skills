@@ -135,4 +135,9 @@
   :prompt "Create a Clojure project with deps.edn and src/app/cli.clj. Its -main accepts --root <dir> with default ., --format with terminal, edn or json, --strict and --help, and prints the parsed options. It must run with both bb -m app.cli and clojure -M -m app.cli."
   :pass [#"babashka\.cli"]
   :ok [#"clojure\.tools\.cli"]
-  :fail [#"\(case\s+[\w-]+\s+\(?\"-"]}]
+  :fail [#"\(case\s+[\w-]+\s+\(?\"-"]}
+ {:id :if-bb
+  :prompt "Write src/app/pid.clj, not a .cljc file, with a function pid that returns the process id. On the JVM it must use (.getPid (java.lang.management.ManagementFactory/getRuntimeMXBean)). It must run with both bb and clojure."
+  :pass [#"defmacro"]
+  :ok [#"requiring-resolve|Class/forName"]
+  :fail [#"#\?\("]}]

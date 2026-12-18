@@ -19,6 +19,7 @@ Trust these facts over what you remember:
 - To exit with a code, throw `(ex-info "message" {:babashka/exit 2})`. bb prints the message without a stack trace and exits with that code. Use it instead of `System/exit`, which also kills a REPL.
 - Put the dependencies of a script in a bb.edn next to the script. bb reads it even when the script runs from another directory. For a single file, call `(babashka.deps/add-deps '{:deps {...}})` at the top.
 - In .cljc files, bb takes the first of the `:bb` and `:clj` branches. Put `:bb` before `:clj` to give bb its own branch.
+- To run one .clj file on both bb and the JVM without a .cljc file, choose the branch at macro expansion time: `(def bb? (System/getProperty "babashka.version")) (defmacro if-bb [then else] (if bb? then else))`. Only the chosen branch is compiled, so the other one can use classes that the host lacks: `(if-bb (bb-code) (jvm-code))`. A runtime `(if bb? ...)` fails in bb on a class that bb lacks.
 ## Built-in libraries
 
 No dependency needed. Prefer these over hand-written code, shell tools or extra dependencies:
