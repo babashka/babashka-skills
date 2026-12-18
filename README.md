@@ -60,7 +60,7 @@ Set `:files` on a case, a map from path to content, to write files to the direct
 
 The `references/` directory of the skill holds library docs at the commits pinned in `docs.edn`. Run `bb sync-docs` to write them again. It also writes the pinned shas into `SKILL.md`.
 
-Pin the latest commit of every library and the latest release of every Maven dependency in `SKILL.md` first:
+Pin the latest commit of every library, the latest release of every Maven dependency and the latest bb release in `SKILL.md` first:
 
 ```shell
 bb sync-docs --bump

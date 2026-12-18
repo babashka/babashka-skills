@@ -105,6 +105,25 @@
               ["https://repo.clojars.org/" "https://repo1.maven.org/maven2/"])
         (throw (ex-info (str "No release found for " mvn) {:babashka/exit 1})))))
 
+(defn latest-bb-release
+  "Returns the version of the latest babashka release tag, such as 1.13.232."
+  []
+  (->> (p/shell {:out :string} "git" "ls-remote" "--tags" "--refs" "https://github.com/babashka/babashka")
+       :out
+       (re-seq #"refs/tags/v(\d+)\.(\d+)\.(\d+)\n")
+       (map (fn [[_ & parts]] (mapv parse-long parts)))
+       sort
+       last
+       (str/join ".")))
+
+(defn pin-bb
+  "Returns skill with the bb version it is based on set to version."
+  [skill version]
+  (let [re #"(based on bb )[0-9.]+"]
+    (when-not (re-find re skill)
+      (throw (ex-info "The bb version is missing from SKILL.md" {:babashka/exit 1})))
+    (str/replace skill re (str "$1" version))))
+
 (defn -main [& args]
   (let [opts (cli/parse-opts args {:spec spec})
         entries (cond->> (edn/read-string (slurp docs-file))
@@ -113,7 +132,8 @@
                 true (as-> s (reduce (fn [s {:keys [coord sha]}] (pin s coord ":git/sha" sha))
                                      s (filter #(and (:coord %) (:sha %)) entries)))
                 (:bump opts) (as-> s (reduce (fn [s {:keys [coord mvn]}] (pin s coord ":mvn/version" (latest-version mvn)))
-                                             s (filter :mvn entries))))]
+                                             s (filter :mvn entries)))
+                (:bump opts) (pin-bb (latest-bb-release)))]
     (when (:bump opts) (write-docs-edn entries))
     (fs/delete-tree references-dir)
     (fs/create-dirs references-dir)
