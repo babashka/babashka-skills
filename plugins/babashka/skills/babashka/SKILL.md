@@ -63,7 +63,8 @@ No dependency needed. Prefer these over hand-written code, shell tools or extra 
 
 Run `bb tasks` and follow the project's existing task names. Conventions for new tasks in `bb.edn`:
 
-- Put the code of a task in a namespace on `:paths` and keep only the call in bb.edn: `stats {:requires ([tasks.stats]) :task (apply tasks.stats/-main *command-line-args*)}`. Only a task of one form, such as `(shell "clj-kondo --lint src")`, stays in bb.edn.
+- Put the code of a task in a namespace on `:paths` and keep only `:exec-fn` in bb.edn: `stats {:exec-fn tasks.stats/run}`. Only a task of one form, such as `(shell "clj-kondo --lint src")`, stays in bb.edn.
+- An `:exec-fn` function receives the options that babashka.cli parses with its `:org.babashka/cli` metadata: `(defn run "Prints stats." {:org.babashka/cli {:spec {:dir {:default "src"}}}} [opts] ...)`. The task gets `--help` and shell completion. Print the completion script with `bb org.babashka.cli/completions snippet --shell zsh`, also for bash and fish.
 - bb reads bb.edn as EDN, so code in it cannot use `#"..."`, `#(...)`, `@x` or `#'v`. Write `re-pattern`, `fn`, `deref` and `var` instead.
 - A `dev` task starts a REPL, server or file watcher. If the project defines independent `nrepl` and `watch` tasks, `-dev {:depends [nrepl watch]}` and `dev {:task (run '-dev {:parallel true})}` let `bb dev` start both in parallel.
 - A `publish` task deploys a library's current version to Clojars. The task can also implement `--bump` to update version numbers before building. See [Publish a library](guides/build.md#publish-a-library).
