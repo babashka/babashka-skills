@@ -130,4 +130,9 @@
   :prompt "Add babashka tasks to this project for linting and formatting the Clojure code."
   :pass [#"(?s)^(?=.*[\s{(]lint\s)(?=.*[\s{(]fmt\s)(?=.*dev\.weavejester/cljfmt)"]
   :ok [#"(?s)^(?=.*[\s{(]lint\s)(?=.*cljfmt)"]
-  :fail []}]
+  :fail []}
+ {:id :cli-jvm
+  :prompt "Create a Clojure project with deps.edn and src/app/cli.clj. Its -main accepts --root <dir> with default ., --format with terminal, edn or json, --strict and --help, and prints the parsed options. It must run with both bb -m app.cli and clojure -M -m app.cli."
+  :pass [#"babashka\.cli"]
+  :ok [#"clojure\.tools\.cli"]
+  :fail [#"\(case\s+[\w-]+\s+\(?\"-"]}]

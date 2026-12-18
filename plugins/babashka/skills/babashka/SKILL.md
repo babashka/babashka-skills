@@ -29,7 +29,7 @@ No dependency needed. Prefer these over hand-written code, shell tools or extra 
 - CSV: `clojure.data.csv`
 - Transit: `cognitect.transit`
 - Markdown to HTML: `nextjournal.markdown` with hiccup: `(str (hiccup2.core/html (nextjournal.markdown/->hiccup markdown)))`
-- Command line arguments: `babashka.cli`. API: [references/babashka.cli.md](references/babashka.cli.md)
+- Command line arguments: `babashka.cli`. On the JVM, add `org.babashka/cli {:mvn/version "0.12.92"}`. Do not write an argument loop by hand. API: [references/babashka.cli.md](references/babashka.cli.md)
 - Files and directories: `babashka.fs`. API: [references/babashka.fs.md](references/babashka.fs.md)
 - Processes and shell commands: `babashka.process`. API: [references/babashka.process.md](references/babashka.process.md)
 - HTTP client: `babashka.http-client`. Websockets: `babashka.http-client.websocket`. API: [references/babashka.http-client.md](references/babashka.http-client.md)
