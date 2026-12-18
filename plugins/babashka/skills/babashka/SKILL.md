@@ -62,6 +62,8 @@ No dependency needed. Prefer these over hand-written code, shell tools or extra 
 - Pure Clojure libraries usually work in `:deps`. Libraries that need Java classes bb does not include do not. JDBC drivers and clj-http do not work. Check with bb before you rely on a library.
 ## Tasks
 
+`bb <name>` runs a task or a file. The `:bbin/bin` entries in bb.edn are bbin commands, not tasks. Run one with `bb -m` and the namespace in its `:main-opts`.
+
 Run `bb tasks` and follow the project's existing task names. Conventions for new tasks in `bb.edn`:
 
 - Put the code of a task in a namespace on `:paths` and keep only `:exec-fn` in bb.edn: `stats {:exec-fn tasks.stats/run}`. Only a task of one form, such as `(shell "clj-kondo --lint src")`, stays in bb.edn.
