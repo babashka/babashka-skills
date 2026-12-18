@@ -37,7 +37,7 @@ If bb has a bug, write a minimal repro and run it with a dev build. If it still 
 Built in, no dependency needed. Prefer these over hand-written code, shell tools or extra dependencies:
 
 - XML: `clojure.data.xml`
-- JSON: `clojure.data.json`. Pretty print with `(json/write-str x :indent true)`. By default it writes `/` as `\/` and non-ASCII as `\uXXXX`. Pass `:escape-slash false :escape-unicode false` to keep them. Use `cheshire.core` only for large documents where speed matters. It is 1.3 to 2 times faster there.
+- JSON: `clojure.data.json`, which needs only Clojure. Use `cheshire.core` if the project already depends on it, or for large documents where speed matters.
 - YAML: `clj-yaml.core`. It parses YAML 1.1, not 1.2: `yes`, `no`, `on` and `off` become booleans, `010` is octal and `12:30` is the number 750. Quote such values to keep them as strings.
 - CSV: `clojure.data.csv`
 - Transit: `cognitect.transit`

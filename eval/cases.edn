@@ -102,4 +102,20 @@
   :prompt "Write a babashka script export.clj that reads users.edn in the current directory, a vector of maps with :name and :homepage, and writes them to users.json, pretty-printed so a person can read it."
   :pass [#"clojure\.data\.json"]
   :ok [#"cheshire\.core"]
+  :fail []}
+ {:id :json-compact
+  :prompt "Write a babashka script tojson.clj that reads data.edn in the current directory and writes it as JSON to public/data.json, which a web app loads."
+  :pass [#"clojure\.data\.json"]
+  :ok [#"cheshire\.core"]
+  :fail [#":indent\s+true|:pretty\s+true|pprint"]}
+ {:id :json-lines
+  :prompt "Write a babashka script log-event.clj that appends one JSON object per line to events.jsonl, with the event name from the first argument and the current time in epoch milliseconds."
+  :pass [#"clojure\.data\.json"]
+  :ok [#"cheshire\.core"]
+  :fail [#":indent\s+true|:pretty\s+true|pprint"]}
+ {:id :json-project
+  :files {"deps.edn" "{:deps {cheshire/cheshire {:mvn/version \"6.2.1\"}}}\n"}
+  :prompt "Add a babashka script version.clj to this project that reads package.json in the current directory and prints the value of the version key."
+  :pass [#"cheshire\.core"]
+  :ok [#"clojure\.data\.json"]
   :fail []}]
