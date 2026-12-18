@@ -37,7 +37,7 @@ No dependency needed. Prefer these over hand-written code, shell tools or extra 
 - Processes and shell commands: `babashka.process`. API: [references/babashka.process.md](references/babashka.process.md)
 - HTTP client: `babashka.http-client`. Websockets: `babashka.http-client.websocket`. API: [references/babashka.http-client.md](references/babashka.http-client.md)
 - HTTP server: `org.httpkit.server`
-- HTML generation: `hiccup2.core`. Templates: `selmer.parser`
+- HTML generation: `hiccup2.core`. Templates: `selmer.parser`. An unknown filter throws when the template renders. List the filters with `bb -e "(require 'selmer.filters) (sort (keys @selmer.filters/filters))"` and add one with `selmer.filters/add-filter!`. Docs: https://github.com/yogthos/Selmer#filters
 - Calling C libraries: `babashka.ffi`. Guide and API: [references/babashka.ffi.md](references/babashka.ffi.md)
 - Terminal: `babashka.terminal`, JLine 4 (`org.jline.*`). Classes: [references/jline.md](references/jline.md). For terminal UI apps, use charm.clj below.
 - Async: `clojure.core.async`
