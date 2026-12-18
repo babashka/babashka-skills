@@ -56,6 +56,8 @@ Each run writes the answer, the Bash commands and the Skill calls of the agent t
 
 Set `:files` on a case, a map from path to content, to write files to the directory before the run. Grading skips the files the agent leaves unchanged.
 
+Set `:grade-file` on a case, a path, to grade only that file.
+
 ## Syncing library docs
 
 The `references/` directory of the skill holds library docs at the commits pinned in `docs.edn`. Run `bb sync-docs` to write them again. It also writes the pinned shas into `SKILL.md`.

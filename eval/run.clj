@@ -71,10 +71,12 @@
         (claude! opts c work)
         (fs/copy-tree work dir)
         (fs/delete-tree work)))
-    (let [code (str/join "\n" (for [f (fs/glob dir "**.{clj,bb,edn}")
-                                    :let [content (slurp (str f))]
-                                    :when (not= content (get (:files c) (str (fs/relativize dir f))))]
-                                content))]
+    (let [code (if-let [f (:grade-file c)]
+                 (read-file dir f)
+                 (str/join "\n" (for [f (fs/glob dir "**.{clj,bb,edn}")
+                                      :let [content (slurp (str f))]
+                                      :when (not= content (get (:files c) (str (fs/relativize dir f))))]
+                                  content)))]
       {:id id
        :i i
        :grade (grade c (if (str/blank? code) (read-file dir "result.txt") code))
