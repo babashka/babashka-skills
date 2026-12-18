@@ -140,4 +140,11 @@
   :prompt "Write src/app/pid.clj, not a .cljc file, with a function pid that returns the process id. On the JVM it must use (.getPid (java.lang.management.ManagementFactory/getRuntimeMXBean)). It must run with both bb and clojure."
   :pass [#"defmacro"]
   :ok [#"requiring-resolve|Class/forName"]
-  :fail [#"#\?\("]}]
+  :fail [#"#\?\("]}
+ {:id :bb-edn-task
+  :prompt "Add a task stats to bb.edn that prints, for each .clj file under src, its name and the number of lines that are blank or contain only a comment, sorted by that number, largest first."
+  :files {"bb.edn" "{:paths [\"src\"]}\n" "src/app/core.clj" "(ns app.core)\n\n;; TODO: rename\n(defn f [])\n" "src/app/util.clj" "(ns app.util)\n\n\n(defn g [])\n"}
+  :grade-file "bb.edn"
+  :pass [#":exec-fn\s+[\w.-]+/[\w-]+" #":task\s*\((apply\s+|exec\s+')?[\w.-]+/[\w-]+"]
+  :ok [#":task"]
+  :fail [#"#\"" #"#\(" #"#'"]}]
