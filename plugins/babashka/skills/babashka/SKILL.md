@@ -63,6 +63,7 @@ Built in, no dependency needed. Prefer these over hand-written code, shell tools
 Dependencies:
 
 - Publishing jars to Clojars or Maven Central: `io.github.babashka/deps-deploy {:mvn/version "0.0.1"}` (namespace `babashka.deps-deploy`).
+- Editing EDN files such as deps.edn or bb.edn while keeping comments and formatting: `borkdude/rewrite-edn {:mvn/version "0.6.11"}` (namespace `borkdude.rewrite-edn`).
 - Databases and file watching: use these libraries built on babashka.ffi. They replace the older pods. Add the coordinate to `:deps` in bb.edn.
   - SQLite: `io.github.babashka/babashka.sqlite {:git/sha "54ec86f48144f88c5fe2722ea3a8737f28cc22e7"}`. Uses the SQLite library of the OS, nothing to install. Usage: `references/babashka.sqlite.md`
   - PostgreSQL: `io.github.babashka/babashka.postgres {:git/sha "3df9ae5e83685355b5025d1bfe6cd8dd288ef4c2"}`. Needs libpq. Usage: `references/babashka.postgres.md`

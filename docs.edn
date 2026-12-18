@@ -10,6 +10,7 @@
  {:lib "jsoup", :repo "babashka/babashka", :sha "1f733730160ea02688efb68fe4d256d84b67a1e3", :packages ["org.jsoup"], :artifacts ["org.jsoup/jsoup"]}
  {:lib "jline", :repo "babashka/babashka", :sha "1f733730160ea02688efb68fe4d256d84b67a1e3", :packages ["org.jline"], :artifacts ["org.jline/jline-reader" "org.jline/jline-terminal"]}
  {:coord "io.github.babashka/deps-deploy", :mvn "io.github.babashka/deps-deploy"}
+ {:coord "borkdude/rewrite-edn", :mvn "borkdude/rewrite-edn"}
  {:coord "de.timokramer/charm.clj", :mvn "de.timokramer/charm.clj"}
  {:coord "com.outskirtslabs/vips", :mvn "com.outskirtslabs/vips"}
  {:coord "com.outskirtslabs/vips-native-<platform>", :mvn "com.outskirtslabs/vips-native-macos-aarch64"}]

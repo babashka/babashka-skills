@@ -118,4 +118,10 @@
   :prompt "Add a babashka script version.clj to this project that reads package.json in the current directory and prints the value of the version key."
   :pass [#"cheshire\.core"]
   :ok [#"clojure\.data\.json"]
+  :fail []}
+ {:id :edit-edn
+  :files {"deps.edn" "{:paths [\"src\"]\n ;; runtime deps\n :deps {org.clojure/clojure {:mvn/version \"1.12.4\"}}\n :aliases {:test {:extra-paths [\"test\"]}}}\n"}
+  :prompt "Write a babashka script add-dep.clj that adds a dependency to :deps in deps.edn. It takes the library name and the version as arguments. Keep the comments and the formatting of deps.edn."
+  :pass [#"borkdude\.rewrite-edn"]
+  :ok [#"rewrite-clj"]
   :fail []}]
