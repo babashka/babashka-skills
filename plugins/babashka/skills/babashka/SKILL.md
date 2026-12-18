@@ -61,6 +61,8 @@ No dependency needed. Prefer these over hand-written code, shell tools or extra 
 - Pure Clojure libraries usually work in `:deps`. Libraries that need Java classes bb does not include do not. JDBC drivers and clj-http do not work. Check with bb before you rely on a library.
 ## Tasks
 
+`bb <name>` runs a task or a file. The `:bbin/bin` entries in bb.edn are bbin commands, not tasks. Run one with `bb -m` and the namespace in its `:main-opts`.
+
 Run `bb tasks` and follow the project's existing task names. Conventions for new tasks in `bb.edn`:
 
 - A `dev` task starts a REPL, server or file watcher. If the project defines independent `nrepl` and `watch` tasks, `-dev {:depends [nrepl watch]}` and `dev {:task (run '-dev {:parallel true})}` let `bb dev` start both in parallel.
