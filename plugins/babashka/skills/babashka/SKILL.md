@@ -22,7 +22,7 @@ Trust these facts over what you remember:
 - To run one .clj file on both bb and the JVM without a .cljc file, choose the branch at macro expansion time: `(def bb? (System/getProperty "babashka.version")) (defmacro if-bb [then else] (if bb? then else))`. Only the chosen branch is compiled, so the other one can use classes that the host lacks: `(if-bb (bb-code) (jvm-code))`. A runtime `(if bb? ...)` fails in bb on a class that bb lacks.
 ## bb.edn
 
-- If a project has a deps.edn and bb requires its namespaces, do not copy its `:paths` and `:deps` into bb.edn. Depend on the project instead: `:deps {<lib from build.clj, pom.xml or project.clj> {:local/root "."}}`. Never a made-up coord.
+- To run a deps.edn library on bb, for example to test it on bb, do not copy its `:paths` and `:deps` into bb.edn. Depend on the library instead: `:deps {<lib from build.clj, pom.xml or project.clj> {:local/root "."}}`. Never a made-up coord.
 - Put the dependencies of a script in a bb.edn next to the script. bb reads it even when the script runs from another directory. `bb -e`, `bb -m` and tasks read only the bb.edn in the current directory, not one in a parent directory. From another directory, pass `bb --config <project>/bb.edn`. For a single file, call `(babashka.deps/add-deps '{:deps {...}})` at the top.
 - `bb -cp` replaces the classpath from bb.edn, so the `:paths` and `:deps` of bb.edn are not loaded. In a project with a bb.edn, run `bb -e` and `bb -m` without `-cp`.
 - bb reads bb.edn as EDN, so code in it cannot use `#"..."`, `#(...)`, `@x` or `#'v`. Write `re-pattern`, `fn`, `deref` and `var` instead.

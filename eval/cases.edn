@@ -149,10 +149,11 @@
   :ok [#":task"]
   :fail [#"#\"" #"#\(" #"#'"]}
  {:id :local-root
-  :files {"deps.edn" "{:paths [\"src\"]\n :deps {medley/medley {:mvn/version \"1.4.0\"}}}\n"
-          "build.clj" "(ns build\n  (:require [clojure.tools.build.api :as b]))\n\n(def lib 'io.github.acme/util)\n(def version \"0.1.0\")\n"
-          "src/acme/util.clj" "(ns acme.util\n  (:require [medley.core :as m]))\n\n(defn f []\n  (m/map-vals inc {:a 1}))\n"}
-  :prompt "Add a bb.edn with a task f that prints the result of acme.util/f."
+  :files {"deps.edn" "{:paths [\"src\"]\n :deps {medley/medley {:mvn/version \"1.4.0\"}}\n :aliases {:test {:extra-paths [\"test\"]}}}\n"
+          "build.clj" "(ns build\n  (:require [clojure.tools.build.api :as b]))\n\n(def lib (quote io.github.acme/util))\n(def version \"0.1.0\")\n"
+          "src/acme/util.clj" "(ns acme.util\n  (:require [medley.core :as m]))\n\n(defn f []\n  (m/map-vals inc {:a 1}))\n"
+          "test/acme/util_test.clj" "(ns acme.util-test\n  (:require [acme.util :as u]\n            [clojure.test :refer [deftest is]]))\n\n(deftest f-test\n  (is (= {:a 2} (u/f))))\n"}
+  :prompt "Add a bb test task that runs the tests of this library on bb."
   :grade-file "bb.edn"
-  :pass [#"io\.github\.acme/util\s*\{:local/root\s+\"\.\""]
+  :pass [#"(?s)^(?=.*io\.github\.acme/util\s*\{:local/root\s+\"\.\")(?=.*(:paths|:extra-paths|add-classpath)[^\n]*\"test\")"]
   :fail [#"medley" #"(?<![\w.-])(?!io\.github\.acme/util[\s{])[\w.-]+/[\w.-]+\s*\{:local/root"]}]
