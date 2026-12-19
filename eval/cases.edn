@@ -147,4 +147,12 @@
   :grade-file "bb.edn"
   :pass [#":exec-fn\s+[\w.-]+/[\w-]+" #":task\s*\((apply\s+|exec\s+')?[\w.-]+/[\w-]+"]
   :ok [#":task"]
-  :fail [#"#\"" #"#\(" #"#'"]}]
+  :fail [#"#\"" #"#\(" #"#'"]}
+ {:id :local-root
+  :files {"deps.edn" "{:paths [\"src\"]\n :deps {medley/medley {:mvn/version \"1.4.0\"}}}\n"
+          "build.clj" "(ns build\n  (:require [clojure.tools.build.api :as b]))\n\n(def lib 'io.github.acme/util)\n(def version \"0.1.0\")\n"
+          "src/acme/util.clj" "(ns acme.util\n  (:require [medley.core :as m]))\n\n(defn f []\n  (m/map-vals inc {:a 1}))\n"}
+  :prompt "Add a bb.edn with a task f that prints the result of acme.util/f."
+  :grade-file "bb.edn"
+  :pass [#"io\.github\.acme/util\s*\{:local/root\s+\"\.\""]
+  :fail [#"medley" #"(?<![\w.-])(?!io\.github\.acme/util[\s{])[\w.-]+/[\w.-]+\s*\{:local/root"]}]

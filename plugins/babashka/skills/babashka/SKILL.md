@@ -18,10 +18,14 @@ Trust these facts over what you remember:
 - To evaluate code in a running nREPL server from the shell: `bb repl --connect 1667 -e '(+ 1 2)'`. Without an address it reads `.nrepl-port`. It prints the output and the non-nil values, and exits with 1 if the code throws. This needs bb 1.13.232 or newer. In a script, or with an older bb, use the built-in `nrepl.core`: `(require '[nrepl.core :as nrepl]) (with-open [c (nrepl/connect :port 1667)] (-> (nrepl/client c 5000) (nrepl/message {:op "eval" :code "(+ 1 2)"}) nrepl/response-values))`. Do not write a bencode client.
 - In `babashka.process`, pass options first and the command as separate strings: `(process {:dir "src"} "git" "status")`. This applies to `process`, `shell`, `sh`, `pb`, `exec` and `$`. Do not write the legacy form `(process ["git" "status"] {:dir "src"})`. If the command is in a collection, use `apply`: `(apply process {:dir "src"} cmd)`. Pipe with `->`: `(-> (process "ls") (process {:out :string} "grep" "clj") deref :out)`. Use `exec` to replace the bb process with the command.
 - To exit with a code, throw `(ex-info "message" {:babashka/exit 2})`. bb prints the message without a stack trace and exits with that code. Use it instead of `System/exit`, which also kills a REPL.
-- Put the dependencies of a script in a bb.edn next to the script. bb reads it even when the script runs from another directory. `bb -e`, `bb -m` and tasks read only the bb.edn in the current directory, not one in a parent directory. From another directory, pass `bb --config <project>/bb.edn`. For a single file, call `(babashka.deps/add-deps '{:deps {...}})` at the top.
 - In .cljc files, bb takes the first of the `:bb` and `:clj` branches. Put `:bb` before `:clj` to give bb its own branch.
 - To run one .clj file on both bb and the JVM without a .cljc file, choose the branch at macro expansion time: `(def bb? (System/getProperty "babashka.version")) (defmacro if-bb [then else] (if bb? then else))`. Only the chosen branch is compiled, so the other one can use classes that the host lacks: `(if-bb (bb-code) (jvm-code))`. A runtime `(if bb? ...)` fails in bb on a class that bb lacks.
+## bb.edn
+
+- If the project has a deps.edn, deps.edn holds its `:paths` and `:deps`. Do not copy them into bb.edn. bb.edn depends on the project instead: `:deps {<lib from build.clj, pom.xml or project.clj> {:local/root "."}}`. Never a made-up coord. Only libraries that bb alone needs go in the `:deps` of bb.edn.
+- Put the dependencies of a script in a bb.edn next to the script. bb reads it even when the script runs from another directory. `bb -e`, `bb -m` and tasks read only the bb.edn in the current directory, not one in a parent directory. From another directory, pass `bb --config <project>/bb.edn`. For a single file, call `(babashka.deps/add-deps '{:deps {...}})` at the top.
 - `bb -cp` replaces the classpath from bb.edn, so the `:paths` and `:deps` of bb.edn are not loaded. In a project with a bb.edn, run `bb -e` and `bb -m` without `-cp`.
+- bb reads bb.edn as EDN, so code in it cannot use `#"..."`, `#(...)`, `@x` or `#'v`. Write `re-pattern`, `fn`, `deref` and `var` instead.
 ## Built-in libraries
 
 No dependency needed. Prefer these over hand-written code, shell tools or extra dependencies:
@@ -46,7 +50,7 @@ No dependency needed. Prefer these over hand-written code, shell tools or extra 
 - Reading and rewriting Clojure code: `rewrite-clj.zip`, `edamame.core`
 - Tests: `clojure.test`, `clojure.test.check`
 - Specs: `clojure.spec.alpha`
-- Other libraries: add them to `:deps` in bb.edn
+- Other libraries: add them to `:deps`, as described under bb.edn below.
 
 `bb print-deps` shows the versions of most built-in libraries, but not of nREPL, tools.build and tools.deps. Do not add a built-in library to `:deps`.
 ## Dependencies
@@ -69,7 +73,6 @@ Run `bb tasks` and follow the project's existing task names. Conventions for new
 
 - Put the code of a task in a namespace on `:paths` and keep only `:exec-fn` in bb.edn: `stats {:exec-fn tasks.stats/run}`. Only a task of one form, such as `(shell "clj-kondo --lint src")`, stays in bb.edn.
 - An `:exec-fn` function receives the options that babashka.cli parses with its `:org.babashka/cli` metadata: `(defn run "Prints stats." {:org.babashka/cli {:spec {:dir {:default "src"}}}} [opts] ...)`. The task gets `--help` and shell completion. Print the completion script with `bb org.babashka.cli/completions snippet --shell zsh`, also for bash and fish.
-- bb reads bb.edn as EDN, so code in it cannot use `#"..."`, `#(...)`, `@x` or `#'v`. Write `re-pattern`, `fn`, `deref` and `var` instead.
 - A `dev` task starts a REPL, server or file watcher. If the project defines independent `nrepl` and `watch` tasks, `-dev {:depends [nrepl watch]}` and `dev {:task (run '-dev {:parallel true})}` let `bb dev` start both in parallel.
 - A `publish` task deploys a library's current version to Clojars. The task can also implement `--bump` to update version numbers before building. See [Publish a library](guides/build.md#publish-a-library).
 - A `lint` task runs clj-kondo.
