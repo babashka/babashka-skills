@@ -2,6 +2,6 @@
   "name": "babashka",
   "description": "Built-in libraries and idioms of babashka",
   "author": {"name": "Michiel Borkent", "url": "https://github.com/borkdude"},
-  "homepage": "https://github.com/babashka/skills",
+  "homepage": "https://github.com/babashka/babashka-skills",
   "license": "MIT"
 }
