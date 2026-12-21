@@ -119,7 +119,7 @@
 (defn pin-bb
   "Returns skill with the bb version it is based on set to version."
   [skill version]
-  (let [re #"(based on bb )[0-9.]+"]
+  (let [re #"(based on bb )\d+(?:\.\d+)+"]
     (when-not (re-find re skill)
       (throw (ex-info "The bb version is missing from SKILL.md" {:babashka/exit 1})))
     (str/replace skill re (str "$1" version))))
