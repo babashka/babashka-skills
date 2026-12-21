@@ -76,7 +76,7 @@ Run `bb tasks` and follow the project's existing task names. Conventions for new
 - An `:exec-fn` function receives the options that babashka.cli parses with its `:org.babashka/cli` metadata: `(defn run "Prints stats." {:org.babashka/cli {:spec {:dir {:default "src"}}}} [opts] ...)`. The task gets `--help` and shell completion. Print the completion script with `bb org.babashka.cli/completions snippet --shell zsh`, also for bash and fish.
 - A `dev` task starts a REPL, server or file watcher. If the project defines independent `nrepl` and `watch` tasks, `-dev {:depends [nrepl watch]}` and `dev {:task (run '-dev {:parallel true})}` let `bb dev` start both in parallel.
 - A `publish` task deploys a library's current version to Clojars. The task can also implement `--bump` to update version numbers before building. See [Publish a library](guides/build.md#publish-a-library).
-- A `lint` task runs clj-kondo.
+- A `lint` task runs clj-kondo. To import the clj-kondo configs of the built-in libraries, such as babashka.fs, run `clj-kondo --lint "$(bb print-deps --format classpath)" --dependencies --copy-configs --skip-lint`.
 - A `fmt` task runs cljfmt, which works in bb from source: add `dev.weavejester/cljfmt {:mvn/version "0.16.6"}` to `:deps`.
 ## Performance
 
