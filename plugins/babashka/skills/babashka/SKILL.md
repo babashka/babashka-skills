@@ -89,6 +89,7 @@ The installed bb takes precedence over this document. Before you claim bb lacks 
 - Docstring and arglists: `bb doc babashka.fs/glob`
 - Classes in a package: filter `(map #(.getName %) (babashka.classes/all-classes))` by package name
 - A class that `(babashka.classes/all-classes)` does not list fails to import or catch when the file loads. To catch such an exception, catch a superclass that bb includes, such as `java.io.IOException`, and check `(.getName (class e))`. Suggest that the user request the class at https://github.com/babashka/babashka/issues or in #babashka on Clojurians Slack.
+- If bb throws `Method ... on class sun.* not allowed` and `all-classes` lists the public interface or superclass, type hint it, such as `^javax.net.ssl.SSLSession`. Suggest that the user report the error at https://github.com/babashka/babashka/issues or in #babashka on Clojurians Slack, so the call works without the hint.
 
 If the installed bb is older than a feature in this document, propose that the user upgrade bb with the package manager they installed it with, such as `brew upgrade babashka` or `scoop update babashka`. `which bb` shows where it is installed.
 ## Bugs
