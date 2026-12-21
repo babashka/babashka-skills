@@ -20,6 +20,7 @@ Trust these facts over what you remember:
 - To exit with a code, throw `(ex-info "message" {:babashka/exit 2})`. bb prints the message without a stack trace and exits with that code. Use it instead of `System/exit`, which also kills a REPL.
 - In .cljc files, bb takes the first of the `:bb` and `:clj` branches. Put `:bb` before `:clj` to give bb its own branch.
 - To run one .clj file on both bb and the JVM without a .cljc file, choose the branch at macro expansion time: `(def bb? (System/getProperty "babashka.version")) (defmacro if-bb [then else] (if bb? then else))`. Only the chosen branch is compiled, so the other one can use classes that the host lacks: `(if-bb (bb-code) (jvm-code))`. A runtime `(if bb? ...)` fails in bb on a class that bb lacks.
+- On some Linux kernels, `slurp` throws `IOException: Invalid argument` on /proc files. Read them with `babashka.fs/read-all-lines`.
 ## bb.edn
 
 - To run a local deps.edn library on bb, for example to test it on bb, do not copy its `:paths` and `:deps` into bb.edn. Depend on the library instead: `:deps {<lib from build.clj, pom.xml or project.clj> {:local/root "."}}`. Never a made-up coord.
