@@ -20,6 +20,7 @@ Trust these facts over what you remember:
 - To exit with a code, throw `(ex-info "message" {:babashka/exit 2})`. bb prints the message without a stack trace and exits with that code. Use it instead of `System/exit`, which also kills a REPL.
 - In .cljc files, bb takes the first of the `:bb` and `:clj` branches. Put `:bb` before `:clj` to give bb its own branch.
 - To run one .clj file on both bb and the JVM without a .cljc file, choose the branch at macro expansion time: `(def bb? (System/getProperty "babashka.version")) (defmacro if-bb [then else] (if bb? then else))`. Only the chosen branch is compiled, so the other one can use classes that the host lacks: `(if-bb (bb-code) (jvm-code))`. A runtime `(if bb? ...)` fails in bb on a class that bb lacks.
+- On some Linux kernels, `slurp` throws `IOException: Invalid argument` on /proc files. Read them with `babashka.fs/read-all-lines`.
 ## bb.edn
 
 - To run a local deps.edn library on bb, for example to test it on bb, do not copy its `:paths` and `:deps` into bb.edn. Depend on the library instead: `:deps {<lib from build.clj, pom.xml or project.clj> {:local/root "."}}`. Never a made-up coord.
@@ -61,7 +62,7 @@ No dependency needed. Prefer these over hand-written code, shell tools or extra 
   - SQLite: `io.github.babashka/babashka.sqlite {:git/sha "52efc79f1d35d0b131ecb2938a600b6dfcefdcc3"}`. Uses the SQLite library of the OS, nothing to install. Usage: [references/babashka.sqlite.md](references/babashka.sqlite.md)
   - PostgreSQL: `io.github.babashka/babashka.postgres {:git/sha "3df9ae5e83685355b5025d1bfe6cd8dd288ef4c2"}`. Needs libpq. Usage: [references/babashka.postgres.md](references/babashka.postgres.md)
   - DuckDB: `io.github.babashka/babashka.duckdb {:git/sha "8ed8a6b9ac75ef4f27ed0ec7ca221a1c88c1e9ce"}`. Needs libduckdb. Usage: [references/babashka.duckdb.md](references/babashka.duckdb.md)
-  - File watching: `io.github.babashka/filewatcher {:git/sha "8353fe0f6f6715428eba4ac7d7cceb865dcd2840"}`. Usage: [references/babashka.filewatcher.md](references/babashka.filewatcher.md)
+  - File watching: `io.github.babashka/filewatcher {:git/sha "8353fe0f6f6715428eba4ac7d7cceb865dcd2840"}`. The `java.nio.file.WatchService` classes are not in bb. Usage: [references/babashka.filewatcher.md](references/babashka.filewatcher.md)
 - Terminal UI apps: `de.timokramer/charm.clj {:mvn/version "0.2.125"}`, built on the JLine that bb includes. Start with `charm.program/run` and an init, update and view function. Docs: https://github.com/TimoKramer/charm.clj
 - Image processing: `com.outskirtslabs/vips {:mvn/version "0.3.0"}` together with the native jar for the platform, `com.outskirtslabs/vips-native-<platform> {:mvn/version "1.3.4-1"}`, for example `macos-aarch64` or `linux-x86-64-gnu`. The docs list all platforms. Namespaces: `ol.vips`, `ol.vips.operations`. Needs bb 1.13.230 or newer. Docs: https://docs.outskirtslabs.com/ol.vips/0.3.0/babashka
 - Pure Clojure libraries usually work in `:deps`. Libraries that need Java classes bb does not include do not. JDBC drivers and clj-http do not work. Check with bb before you rely on a library.
@@ -75,7 +76,7 @@ Run `bb tasks` and follow the project's existing task names. Conventions for new
 - An `:exec-fn` function receives the options that babashka.cli parses with its `:org.babashka/cli` metadata: `(defn run "Prints stats." {:org.babashka/cli {:spec {:dir {:default "src"}}}} [opts] ...)`. The task gets `--help` and shell completion. Print the completion script with `bb org.babashka.cli/completions snippet --shell zsh`, also for bash and fish.
 - A `dev` task starts a REPL, server or file watcher. If the project defines independent `nrepl` and `watch` tasks, `-dev {:depends [nrepl watch]}` and `dev {:task (run '-dev {:parallel true})}` let `bb dev` start both in parallel.
 - A `publish` task deploys a library's current version to Clojars. The task can also implement `--bump` to update version numbers before building. See [Publish a library](guides/build.md#publish-a-library).
-- A `lint` task runs clj-kondo.
+- A `lint` task runs clj-kondo. To import the clj-kondo configs of the built-in libraries, such as babashka.fs, run `clj-kondo --lint "$(bb print-deps --format classpath)" --dependencies --copy-configs --skip-lint`.
 - A `fmt` task runs cljfmt, which works in bb from source: add `dev.weavejester/cljfmt {:mvn/version "0.16.6"}` to `:deps`.
 ## Performance
 
@@ -87,7 +88,9 @@ The installed bb takes precedence over this document. Before you claim bb lacks 
 - Version: `bb --version`
 - Namespace: `bb -e "(require 'babashka.cli)"`. Class: `bb -e "(import 'org.jsoup.Jsoup)"`
 - Docstring and arglists: `bb doc babashka.fs/glob`
-- Classes in a package: filter `(babashka.classes/all-classes)` by package name
+- Classes in a package: filter `(map #(.getName %) (babashka.classes/all-classes))` by package name
+- A class that `(babashka.classes/all-classes)` does not list fails to import or catch when the file loads. To catch such an exception, catch a superclass that bb includes, such as `java.io.IOException`, and check `(.getName (class e))`. Suggest that the user request the class at https://github.com/babashka/babashka/issues or in #babashka on Clojurians Slack.
+- If bb throws `Method ... on class sun.* not allowed` and `all-classes` lists the public interface or superclass, type hint it, such as `^javax.net.ssl.SSLSession`. Suggest that the user report the error at https://github.com/babashka/babashka/issues or in #babashka on Clojurians Slack, so the call works without the hint.
 
 If the installed bb is older than a feature in this document, propose that the user upgrade bb with the package manager they installed it with, such as `brew upgrade babashka` or `scoop update babashka`. `which bb` shows where it is installed.
 ## Bugs
