@@ -5,7 +5,7 @@ description: Read before any babashka or bb answer or code, including questions 
 
 # Babashka
 
-This document is based on bb 1.13.232. Compare it with `bb --version`.
+This document is based on bb 1.13.233. Compare it with `bb --version`.
 
 Before you write code against a library you do not know well, read its linked docs.
 

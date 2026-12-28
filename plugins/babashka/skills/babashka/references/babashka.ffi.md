@@ -1,4 +1,4 @@
-Source: https://github.com/babashka/ffi/tree/ed83767193add2b15d8ef2237f902a7e04f4a615
+Source: https://github.com/babashka/ffi/tree/0708813308a74f85108af892ebb960159526fd15
 
 <!-- README.md -->
 
@@ -17,7 +17,7 @@ The library has no dependencies beyond JDK 25.
 Status: experimental. The API can still change (although no changes are planned).
 
 ``` clojure
-org.babashka/ffi {:mvn/version "0.1.2"}
+org.babashka/ffi {:mvn/version "0.2.4"}
 ```
 
 ## Platforms
@@ -26,8 +26,8 @@ org.babashka/ffi {:mvn/version "0.1.2"}
 |---|---|---|
 | JVM | JDK 25 or newer | Uses the Java FFM API. |
 | babashka | 1.13.220 or newer | Built in, no dependency needed. |
-| GraalVM native image | GraalVM 25 or newer | See [Build your own native image](https://github.com/babashka/ffi/blob/ed83767193add2b15d8ef2237f902a7e04f4a615/doc/guide.md#build-your-own-native-image). |
-| Node.js | 26.1 or newer | Works with [nbb](https://github.com/babashka/nbb), ClojureScript, shadow-cljs and [squint](https://github.com/squint-cljs/squint) through `node:ffi`. See [On Node.js](https://github.com/babashka/ffi/blob/ed83767193add2b15d8ef2237f902a7e04f4a615/doc/guide.md#on-nodejs). |
+| GraalVM native image | GraalVM 25 or newer | See [Build your own native image](https://github.com/babashka/ffi/blob/0708813308a74f85108af892ebb960159526fd15/doc/guide.md#build-your-own-native-image). |
+| Node.js | 26.1 or newer | Works with [nbb](https://github.com/babashka/nbb), ClojureScript, shadow-cljs and [squint](https://github.com/squint-cljs/squint) through `node:ffi`. See [On Node.js](https://github.com/babashka/ffi/blob/0708813308a74f85108af892ebb960159526fd15/doc/guide.md#on-nodejs). |
 
 Bun and Deno are not supported.
 
@@ -49,11 +49,11 @@ the library.
 
 ## Documentation
 
-[doc/guide.md](https://github.com/babashka/ffi/blob/ed83767193add2b15d8ef2237f902a7e04f4a615/doc/guide.md) documents the API: library loading, function
+[doc/guide.md](https://github.com/babashka/ffi/blob/0708813308a74f85108af892ebb960159526fd15/doc/guide.md) documents the API: library loading, function
 binding, memory, arenas, structs, callbacks, and performance limits for each
 host.
 
-[API.md](https://github.com/babashka/ffi/blob/ed83767193add2b15d8ef2237f902a7e04f4a615/API.md) lists every public var with its arities and docstring.
+[API.md](https://github.com/babashka/ffi/blob/0708813308a74f85108af892ebb960159526fd15/API.md) lists every public var with its arities and docstring.
 Regenerate it with `bb quickdoc`.
 
 ## clj-kondo
@@ -94,11 +94,13 @@ Without either setting, the JDK warns about native access.
 
 - [Quickstart](#quickstart)
 - [Load a library](#load-a-library)
+  - [Find the file of a loaded library](#find-the-file-of-a-loaded-library)
 - [Bind a function](#bind-a-function)
   - [Bind an address](#bind-an-address)
   - [Define a wrapper with `defcfn`](#define-a-wrapper-with-defcfn)
   - [Types](#types)
   - [Pass a struct by value](#pass-a-struct-by-value)
+- [Reload a native library from the REPL](#reload-a-native-library-from-the-repl)
 - [Call a variadic function](#call-a-variadic-function)
 - [Use native memory](#use-native-memory)
   - [Memory allocated by C](#memory-allocated-by-c)
@@ -107,6 +109,8 @@ Without either setting, the JDK warns about native access.
   - [Read and write a struct](#read-and-write-a-struct)
   - [Fixed arrays](#fixed-arrays)
   - [Unions](#unions)
+  - [Initializing a struct](#initializing-a-struct)
+  - [Initializing an array](#initializing-an-array)
   - [Out parameters](#out-parameters)
 - [Create a callback](#create-a-callback)
 - [Set the C locale](#set-the-c-locale)
@@ -262,6 +266,31 @@ The search can also find symbols from the dependencies. For example,
 `(ffi/find-symbol zlib "strlen")` returns the address of the C library's
 `strlen`.
 
+### Find the file of a loaded library
+
+On macOS and Linux, use the C function `dladdr` to find the file that a function
+comes from. The first field of the struct that `dladdr` fills is the file name:
+
+```clojure
+(def dladdr (ffi/cfn "dladdr" [:pointer :pointer] :int))
+
+(defn library-file
+  "Returns the file that contains the symbol sym of lib, or nil if not found."
+  [lib sym]
+  (with-open [arena (ffi/confined-arena)]
+    (let [info (ffi/alloc arena 32)]
+      (when-not (zero? (dladdr (ffi/find-symbol lib sym) info))
+        (ffi/read info :string)))))
+
+(library-file zlib "zlibVersion")
+;;=> "/usr/lib/libz.1.dylib"
+```
+
+On macOS, the file of a system library can be missing on disk, because system
+libraries live in the dyld shared cache.
+
+On Windows, use `GetModuleFileNameW` from `kernel32.dll`.
+
 ## Bind a function
 
 Use `cfn` to create a Clojure function:
@@ -339,8 +368,12 @@ the application can call a version that you did not select.
 At the first call, the binding gets the library and resolves the symbol. The
 binding keeps the function address.
 
-A function or `delay` can refer to a library that loads later. Changes to the
-library value after the first call do not change the binding.
+A function or `delay` can refer to a library that loads later. The binding
+uses the value of the first call.
+
+With an atom or var, the next call after the value changes resolves the symbol
+in the new library. See
+[Reload a native library from the REPL](#reload-a-native-library-from-the-repl).
 
 ### Define a wrapper with `defcfn`
 
@@ -487,6 +520,81 @@ after `:&`, and as the return type.
 
 A `:string` struct field follows the same [pointer-lifetime rules](#types) as a
 `:string` argument.
+
+## Reload a native library from the REPL
+
+To use a new build of a native library without restarting the process, hold the
+library map in an atom and load each build from a new path. For example, with
+this `c/demo.c`:
+
+```c
+int version(void) { return 1; }
+```
+
+Build the library:
+
+```sh
+mkdir -p target
+cc -shared -fPIC -o target/libdemo.so c/demo.c
+```
+
+Load it into an atom during development and into a `delay` in production. A
+call through an atom takes a few nanoseconds longer:
+
+```clojure
+(require '[babashka.ffi :as ffi :refer [defcfn]]
+         '[babashka.fs :as fs]
+         '[babashka.process :as p])
+
+(def dev? (Boolean/getBoolean "demo.dev"))
+
+(defn load-demo []
+  (ffi/load-library "target/libdemo.so"))
+
+(def lib
+  (if dev?
+    (atom (load-demo))
+    (delay (load-demo))))
+
+(defcfn version {:library lib} "version" [] :int)
+```
+
+Define a function that compiles the file and loads the result:
+
+```clojure
+(defn reload! []
+  (let [out (str (fs/path (fs/create-temp-dir) "libdemo.so"))]
+    (p/shell "cc" "-shared" "-fPIC" "-o" out "c/demo.c")
+    (reset! lib (ffi/load-library out))))
+```
+
+To use the atom, start the REPL with the system property `demo.dev` set to
+`true`. Call the `version` function:
+
+```clojure
+(version)
+;;=> 1
+```
+
+Change `version` in `c/demo.c` to return 2 and reload:
+
+```clojure
+(reload!)
+(version)
+;;=> 2
+```
+
+Loading the same path again returns the library that is already loaded, so
+each build needs a new path.
+
+The old library stays loaded. Its global variables, pointers and callbacks do
+not move to the new library.
+
+Free memory from the old library before you reload. After a reload, a cleanup
+function with an atom calls the new library.
+
+If a C signature changes, evaluate its `defcfn` form again before the next
+call. A call with the old signature can crash the process.
 
 ## Call a variadic function
 
@@ -665,6 +773,9 @@ Create an arena in `with-open` to close it automatically:
 The arena releases `p` and `q` when the body ends. It also releases them if the
 body throws. After release, memory access throws an `IllegalStateException`.
 C functions reject pointers from a closed arena.
+
+An arena keeps all its memory until it closes. In a long-running loop, open an
+arena for each iteration to keep memory from growing.
 
 > **_NOTE_** Do not close the arena while C uses its memory. C can continue to
 > use the memory after the arena closes.
@@ -991,6 +1102,52 @@ To write one member directly, use its type. Every member starts at offset 0:
 A union is not passed by value in a signature, alone or inside a struct.
 Declare `:pointer` and read it from memory.
 
+### Initializing a struct
+
+To initialize a struct, use `alloc-from`. It allocates memory and writes a value
+to it. You can omit struct fields from the init map. Omitted fields are zero.
+
+```clojure
+(def box [:struct [[:width :int] [:height :int] [:pad :float] [:title :string]]])
+
+(ffi/read (ffi/alloc-from arena box {:pad 32.0}) box)
+;;=> {:width 0, :height 0, :pad 32.0, :title nil}
+```
+
+In C, you would write this as `&(box){ .pad = 32 }`.
+
+To set a `:string` field, pass a string. The string is copied into the arena and
+lives as long as the struct:
+
+```clojure
+(ffi/alloc-from arena box {:title "Hello" :width 420 :height 300})
+```
+
+An unknown field throws an exception. A missing field does not. To require all
+fields, use `alloc` and `write`.
+
+### Initializing an array
+
+To pass a vector or a Java array to a C function, use `alloc-from` with an array
+layout without a count. The memory has the length of the value:
+
+```clojure
+(ffi/alloc-from arena [:array :int] [1 2 3])
+```
+
+To allocate more elements than the value has, add a count. The remaining
+elements are zero:
+
+```clojure
+(ffi/read (ffi/alloc-from arena [:array :int 4] [1 2 3]) [:array :int 4])
+;;=> [1 2 3 0]
+```
+
+Only `alloc-from` accepts an array layout without a count.
+
+For large arrays, use a Java array of the element type, such as an `int[]` for
+`:int`. It is copied in bulk.
+
 ### Out parameters
 
 Allocate memory for a C out parameter. Then pass its address to the C
@@ -1014,6 +1171,17 @@ function and call it when you finish with the database:
 (sqlite3-close database)
 ;;=> 0
 ```
+
+Some C functions read a value from a pointer and write a new value to it. To
+allocate such a pointer with an initial value, use `alloc-from`:
+
+```clojure
+(def p (ffi/alloc-from arena :int 42))
+(ffi/read p :int)
+;;=> 42
+```
+
+After the call, read the new value in the same way.
 
 ## Create a callback
 
@@ -1361,7 +1529,7 @@ binding is made.
 
 ## Examples
 
-The [examples](https://github.com/babashka/ffi/blob/ed83767193add2b15d8ef2237f902a7e04f4a615/examples) directory contains complete programs for SQLite,
+The [examples](https://github.com/babashka/ffi/blob/0708813308a74f85108af892ebb960159526fd15/examples) directory contains complete programs for SQLite,
 CPython, libffi, and raylib, with a note on running each on either host.
 
 These libraries use `babashka.ffi`:
@@ -1378,6 +1546,7 @@ These libraries use `babashka.ffi`:
     -  [`address`](#babashka.ffi/address) - Returns the native address of pointer p as a Clojure long.
     -  [`alignof`](#babashka.ffi/alignof) - Returns the alignment, in bytes, of type keyword t or of a struct layout.
     -  [`alloc`](#babashka.ffi/alloc) - Allocates zeroed native memory in arena and returns its pointer.
+    -  [`alloc-from`](#babashka.ffi/alloc-from) - Allocates native memory of type t in arena, initializes it with init and returns its pointer.
     -  [`auto-arena`](#babashka.ffi/auto-arena) - Returns an arena that the garbage collector manages.
     -  [`byte-buffer`](#babashka.ffi/byte-buffer) - Returns a java.nio.ByteBuffer view of n bytes of native memory at pointer p.
     -  [`callback`](#babashka.ffi/callback) - Creates a C function pointer that invokes f.
@@ -1531,8 +1700,25 @@ alignment 16. Specify an alignment to override this value.
 For memory allocated by C, bind the allocator with cfn and release the
 result with the matching C deallocator.
 
-CAUTION: Do not close the arena while C uses its memory.
-C can access released memory.
+CAUTION: Do not close the arena while C uses its memory. This can stop the
+process.
+
+## <a name="babashka.ffi/alloc-from">`alloc-from`</a>
+``` clojure
+(alloc-from arena t init)
+```
+Function.
+
+Allocates native memory of type t in arena, initializes it with init and
+returns its pointer.
+t is a type keyword or a layout.
+
+Omitted struct fields and trailing array elements are zero.
+An array layout without a count, [:array elem], has the length of init.
+A string for type :string is copied into arena.
+
+CAUTION: Do not close the arena while C uses its memory. This can stop the
+process.
 
 ## <a name="babashka.ffi/auto-arena">`auto-arena`</a>
 ``` clojure
@@ -1614,6 +1800,10 @@ Without a library value, cfn searches all loaded libraries. Then it searches
 the default system lookup. The first call resolves the symbol. You can
 create the binding before you load its library.
 
+With a library map, function or delay, a binding keeps the library of its
+first call.
+With an atom or var, a call after the value changes uses the new library.
+
 A :& in argtypes declares a variadic C function. The types before :& are
 the fixed parameters. Types after :& declare the variadic argument types.
 With no types after :&, each call infers them from its values.
@@ -1679,7 +1869,10 @@ The :library key in the attribute map selects a library for cfn:
       [:string :pointer] :int)
 
 The value can be a library map or a function that returns one. It can also
-be an IDeref object that holds a library map.
+be a delay, atom or var that holds a library map.
+With a library map, function or delay, a binding keeps the library of its
+first call.
+With an atom or var, a call after the value changes uses the new library.
 
 Without :library, a binding searches all loaded libraries. Then it searches
 the default system lookup. A system library with the same name can supply
