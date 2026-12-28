@@ -1,4 +1,4 @@
-[{:lib "babashka.ffi", :repo "babashka/ffi", :sha "ed83767193add2b15d8ef2237f902a7e04f4a615", :files ["README.md" "doc/guide.md" "API.md"]}
+[{:lib "babashka.ffi", :repo "babashka/ffi", :sha "0708813308a74f85108af892ebb960159526fd15", :files ["README.md" "doc/guide.md" "API.md"]}
  {:lib "babashka.fs", :repo "babashka/fs", :sha "fd08fa58ce53921de2056bb6712e5db674c0041c", :files ["API.md"]}
  {:lib "babashka.process", :repo "babashka/process", :sha "ec3ce393048068c6c95c140b153976e5a95bd827", :files ["API.md"]}
  {:lib "babashka.cli", :repo "babashka/cli", :sha "cc61f55b47bba44596869929827bbf758265c46e", :files ["API.md"]}
