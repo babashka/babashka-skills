@@ -20,6 +20,7 @@ Trust these facts over what you remember:
 - To exit with a code, throw `(ex-info "message" {:babashka/exit 2})`. bb prints the message without a stack trace and exits with that code. Use it instead of `System/exit`, which also kills a REPL.
 - In .cljc files, bb takes the first of the `:bb` and `:clj` branches. Put `:bb` before `:clj` to give bb its own branch.
 - To run one .clj file on both bb and the JVM without a .cljc file, choose the branch at macro expansion time: `(def bb? (System/getProperty "babashka.version")) (defmacro if-bb [then else] (if bb? then else))`. Only the chosen branch is compiled, so the other one can use classes that the host lacks: `(if-bb (bb-code) (jvm-code))`. A runtime `(if bb? ...)` fails in bb on a class that bb lacks.
+- On Linux, the `linux-amd64-static` binary is fully static and cannot load shared libraries, so `babashka.ffi` does not work in it. The `linux-aarch64-static` binary is mostly static, like the default `linux-amd64` binary. Both link everything statically except glibc. They need glibc on the system and can use `babashka.ffi`.
 - On some Linux kernels, `slurp` throws `IOException: Invalid argument` on /proc files. Read them with `babashka.fs/read-all-lines`.
 ## bb.edn
 
